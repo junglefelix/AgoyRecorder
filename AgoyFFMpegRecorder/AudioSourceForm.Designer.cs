@@ -28,214 +28,184 @@
         /// </summary>
         private void InitializeComponent()
         {
-            this.label1 = new System.Windows.Forms.Label();
-            this.listBoxAvailableAudioSources = new System.Windows.Forms.ListBox();
-            this.label2 = new System.Windows.Forms.Label();
-            this.listBoxPreferredAudioSources = new System.Windows.Forms.ListBox();
-            this.label3 = new System.Windows.Forms.Label();
+            this.groupBoxAudioMode = new System.Windows.Forms.GroupBox();
+            this.radioButtonMixAudio = new System.Windows.Forms.RadioButton();
+            this.radioButtonMicOnly = new System.Windows.Forms.RadioButton();
+            this.radioButtonComputerOnly = new System.Windows.Forms.RadioButton();
+            this.labelSelectMicrophone = new System.Windows.Forms.Label();
+            this.comboBoxMicrophone = new System.Windows.Forms.ComboBox();
             this.btnAudioSourceOk = new System.Windows.Forms.Button();
             this.btnAudioSourceDiscard = new System.Windows.Forms.Button();
-            this.label4 = new System.Windows.Forms.Label();
-            this.tbPreferredManualSource = new System.Windows.Forms.TextBox();
-            this.btnAudioSrsAddManual = new System.Windows.Forms.Button();
-            this.label5 = new System.Windows.Forms.Label();
-            this.btnClear = new System.Windows.Forms.Button();
-            this.checkBoxMuxAudio = new System.Windows.Forms.CheckBox();
-            this.label6 = new System.Windows.Forms.Label();
-            this.lblComputerAudioStatus = new System.Windows.Forms.Label();
+            this.labelComputerAudioStatus = new System.Windows.Forms.Label();
+            this.lblComputerAudioStatusValue = new System.Windows.Forms.Label();
+            this.labelAvailableSources = new System.Windows.Forms.Label();
+            this.listBoxAllAudioSources = new System.Windows.Forms.ListBox();
+            this.groupBoxAudioMode.SuspendLayout();
+            this.groupBoxAudioMode.SuspendLayout();
             this.SuspendLayout();
             // 
-            // label1
+            // groupBoxAudioMode
             // 
-            this.label1.AutoSize = true;
-            this.label1.Location = new System.Drawing.Point(10, 8);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(159, 16);
-            this.label1.TabIndex = 1;
-            this.label1.Text = "Available Audio sources: ";
-            this.label1.Click += new System.EventHandler(this.label1_Click);
+            this.groupBoxAudioMode.Controls.Add(this.radioButtonMixAudio);
+            this.groupBoxAudioMode.Controls.Add(this.radioButtonMicOnly);
+            this.groupBoxAudioMode.Controls.Add(this.radioButtonComputerOnly);
+            this.groupBoxAudioMode.Location = new System.Drawing.Point(12, 12);
+            this.groupBoxAudioMode.Name = "groupBoxAudioMode";
+            this.groupBoxAudioMode.Size = new System.Drawing.Size(450, 120);
+            this.groupBoxAudioMode.TabIndex = 0;
+            this.groupBoxAudioMode.TabStop = false;
+            this.groupBoxAudioMode.Text = "Audio Recording Mode";
             // 
-            // listBoxAvailableAudioSources
+            // radioButtonMixAudio
             // 
-            this.listBoxAvailableAudioSources.FormattingEnabled = true;
-            this.listBoxAvailableAudioSources.ItemHeight = 16;
-            this.listBoxAvailableAudioSources.Location = new System.Drawing.Point(13, 64);
-            this.listBoxAvailableAudioSources.Name = "listBoxAvailableAudioSources";
-            this.listBoxAvailableAudioSources.Size = new System.Drawing.Size(305, 116);
-            this.listBoxAvailableAudioSources.TabIndex = 2;
-            this.listBoxAvailableAudioSources.SelectedIndexChanged += new System.EventHandler(this.listBoxAvailableAudioSources_SelectedIndexChanged);
-            this.listBoxAvailableAudioSources.DoubleClick += new System.EventHandler(this.listBoxAvailableAudioSources_DoubleClick);
+            this.radioButtonMixAudio.AutoSize = true;
+            this.radioButtonMixAudio.Location = new System.Drawing.Point(15, 80);
+            this.radioButtonMixAudio.Name = "radioButtonMixAudio";
+            this.radioButtonMixAudio.Size = new System.Drawing.Size(327, 20);
+            this.radioButtonMixAudio.TabIndex = 2;
+            this.radioButtonMixAudio.TabStop = true;
+            this.radioButtonMixAudio.Text = "Mix computer audio + microphone (requires both)";
+            this.radioButtonMixAudio.UseVisualStyleBackColor = true;
+            this.radioButtonMixAudio.CheckedChanged += new System.EventHandler(this.RadioButton_CheckedChanged);
             // 
-            // label2
+            // radioButtonMicOnly
             // 
-            this.label2.AutoSize = true;
-            this.label2.Location = new System.Drawing.Point(10, 34);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(254, 16);
-            this.label2.TabIndex = 1;
-            this.label2.Text = "(Double-click to add to preferred sources)";
-            this.label2.Click += new System.EventHandler(this.label2_Click);
+            this.radioButtonMicOnly.AutoSize = true;
+            this.radioButtonMicOnly.Location = new System.Drawing.Point(15, 50);
+            this.radioButtonMicOnly.Name = "radioButtonMicOnly";
+            this.radioButtonMicOnly.Size = new System.Drawing.Size(222, 20);
+            this.radioButtonMicOnly.TabIndex = 1;
+            this.radioButtonMicOnly.TabStop = true;
+            this.radioButtonMicOnly.Text = "Microphone or other audio only";
+            this.radioButtonMicOnly.UseVisualStyleBackColor = true;
+            this.radioButtonMicOnly.CheckedChanged += new System.EventHandler(this.RadioButton_CheckedChanged);
             // 
-            // listBoxPreferredAudioSources
+            // radioButtonComputerOnly
             // 
-            this.listBoxPreferredAudioSources.FormattingEnabled = true;
-            this.listBoxPreferredAudioSources.ItemHeight = 16;
-            this.listBoxPreferredAudioSources.Location = new System.Drawing.Point(378, 63);
-            this.listBoxPreferredAudioSources.Name = "listBoxPreferredAudioSources";
-            this.listBoxPreferredAudioSources.Size = new System.Drawing.Size(305, 116);
-            this.listBoxPreferredAudioSources.TabIndex = 3;
-            this.listBoxPreferredAudioSources.SelectedIndexChanged += new System.EventHandler(this.listBoxPreferredAudioSources_SelectedIndexChanged);
+            this.radioButtonComputerOnly.AutoSize = true;
+            this.radioButtonComputerOnly.Location = new System.Drawing.Point(15, 24);
+            this.radioButtonComputerOnly.Name = "radioButtonComputerOnly";
+            this.radioButtonComputerOnly.Size = new System.Drawing.Size(284, 20);
+            this.radioButtonComputerOnly.TabIndex = 0;
+            this.radioButtonComputerOnly.TabStop = true;
+            this.radioButtonComputerOnly.Text = "Computer audio only (internal system sound)";
+            this.radioButtonComputerOnly.UseVisualStyleBackColor = true;
+            this.radioButtonComputerOnly.CheckedChanged += new System.EventHandler(this.RadioButton_CheckedChanged);
             // 
-            // label3
+            // labelSelectMicrophone
             // 
-            this.label3.AutoSize = true;
-            this.label3.Location = new System.Drawing.Point(382, 14);
-            this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(158, 16);
-            this.label3.TabIndex = 1;
-            this.label3.Text = "Preferred Audio sources: ";
-            this.label3.Click += new System.EventHandler(this.label3_Click);
+            this.labelSelectMicrophone.AutoSize = true;
+            this.labelSelectMicrophone.Location = new System.Drawing.Point(12, 145);
+            this.labelSelectMicrophone.Name = "labelSelectMicrophone";
+            this.labelSelectMicrophone.Size = new System.Drawing.Size(197, 16);
+            this.labelSelectMicrophone.TabIndex = 1;
+            this.labelSelectMicrophone.Text = "Select microphone/audio source:";
+            // 
+            // comboBoxMicrophone
+            // 
+            this.comboBoxMicrophone.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.comboBoxMicrophone.FormattingEnabled = true;
+            this.comboBoxMicrophone.Location = new System.Drawing.Point(12, 165);
+            this.comboBoxMicrophone.Name = "comboBoxMicrophone";
+            this.comboBoxMicrophone.Size = new System.Drawing.Size(450, 24);
+            this.comboBoxMicrophone.TabIndex = 2;
             // 
             // btnAudioSourceOk
             // 
-            this.btnAudioSourceOk.Location = new System.Drawing.Point(572, 294);
+            this.btnAudioSourceOk.Location = new System.Drawing.Point(351, 395);
             this.btnAudioSourceOk.Name = "btnAudioSourceOk";
             this.btnAudioSourceOk.Size = new System.Drawing.Size(111, 29);
-            this.btnAudioSourceOk.TabIndex = 4;
+            this.btnAudioSourceOk.TabIndex = 6;
             this.btnAudioSourceOk.Text = "OK";
             this.btnAudioSourceOk.UseVisualStyleBackColor = true;
             this.btnAudioSourceOk.Click += new System.EventHandler(this.btnAudioSourceOk_Click);
             // 
             // btnAudioSourceDiscard
             // 
-            this.btnAudioSourceDiscard.Location = new System.Drawing.Point(416, 294);
+            this.btnAudioSourceDiscard.Location = new System.Drawing.Point(225, 395);
             this.btnAudioSourceDiscard.Name = "btnAudioSourceDiscard";
             this.btnAudioSourceDiscard.Size = new System.Drawing.Size(111, 29);
-            this.btnAudioSourceDiscard.TabIndex = 4;
-            this.btnAudioSourceDiscard.Text = "Discard";
+            this.btnAudioSourceDiscard.TabIndex = 7;
+            this.btnAudioSourceDiscard.Text = "Cancel";
             this.btnAudioSourceDiscard.UseVisualStyleBackColor = true;
             this.btnAudioSourceDiscard.Click += new System.EventHandler(this.btnAudioSourceDiscard_Click);
             // 
-            // label4
+            // labelComputerAudioStatus
             // 
-            this.label4.AutoSize = true;
-            this.label4.Location = new System.Drawing.Point(13, 192);
-            this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(232, 16);
-            this.label4.TabIndex = 5;
-            this.label4.Text = "Add Preferred audio source manually:";
-            this.label4.Click += new System.EventHandler(this.label4_Click);
+            this.labelComputerAudioStatus.AutoSize = true;
+            this.labelComputerAudioStatus.Location = new System.Drawing.Point(12, 200);
+            this.labelComputerAudioStatus.Name = "labelComputerAudioStatus";
+            this.labelComputerAudioStatus.Size = new System.Drawing.Size(146, 16);
+            this.labelComputerAudioStatus.TabIndex = 3;
+            this.labelComputerAudioStatus.Text = "Computer audio status:";
             // 
-            // tbPreferredManualSource
+            // lblComputerAudioStatusValue
             // 
-            this.tbPreferredManualSource.Location = new System.Drawing.Point(12, 211);
-            this.tbPreferredManualSource.Name = "tbPreferredManualSource";
-            this.tbPreferredManualSource.Size = new System.Drawing.Size(306, 22);
-            this.tbPreferredManualSource.TabIndex = 6;
-            this.tbPreferredManualSource.TextChanged += new System.EventHandler(this.tbPreferredManualSource_TextChanged);
+            this.lblComputerAudioStatusValue.AutoSize = true;
+            this.lblComputerAudioStatusValue.Location = new System.Drawing.Point(164, 200);
+            this.lblComputerAudioStatusValue.Name = "lblComputerAudioStatusValue";
+            this.lblComputerAudioStatusValue.Size = new System.Drawing.Size(44, 16);
+            this.lblComputerAudioStatusValue.TabIndex = 4;
+            this.lblComputerAudioStatusValue.Text = "Status";
             // 
-            // btnAudioSrsAddManual
+            // labelAvailableSources
             // 
-            this.btnAudioSrsAddManual.Location = new System.Drawing.Point(12, 239);
-            this.btnAudioSrsAddManual.Name = "btnAudioSrsAddManual";
-            this.btnAudioSrsAddManual.Size = new System.Drawing.Size(91, 29);
-            this.btnAudioSrsAddManual.TabIndex = 7;
-            this.btnAudioSrsAddManual.Text = "Add";
-            this.btnAudioSrsAddManual.UseVisualStyleBackColor = true;
-            this.btnAudioSrsAddManual.Click += new System.EventHandler(this.btnAudioSrsAddManual_Click);
+            this.labelAvailableSources.AutoSize = true;
+            this.labelAvailableSources.Location = new System.Drawing.Point(12, 230);
+            this.labelAvailableSources.Name = "labelAvailableSources";
+            this.labelAvailableSources.Size = new System.Drawing.Size(163, 16);
+            this.labelAvailableSources.TabIndex = 5;
+            this.labelAvailableSources.Text = "All available audio sources:";
             // 
-            // label5
+            // listBoxAllAudioSources
             // 
-            this.label5.AutoSize = true;
-            this.label5.Location = new System.Drawing.Point(382, 38);
-            this.label5.Name = "label5";
-            this.label5.Size = new System.Drawing.Size(216, 16);
-            this.label5.TabIndex = 1;
-            this.label5.Text = "(First available source will be used)";
-            this.label5.Click += new System.EventHandler(this.label5_Click);
-            // 
-            // btnClear
-            // 
-            this.btnClear.Location = new System.Drawing.Point(378, 188);
-            this.btnClear.Name = "btnClear";
-            this.btnClear.Size = new System.Drawing.Size(91, 29);
-            this.btnClear.TabIndex = 7;
-            this.btnClear.Text = "Clear";
-            this.btnClear.UseVisualStyleBackColor = true;
-            this.btnClear.Click += new System.EventHandler(this.btnAudioSrsAddManual_Click);
-            this.btnClear.MouseClick += new System.Windows.Forms.MouseEventHandler(this.btnClear_MouseClick);
-            // 
-            // checkBoxMuxAudio
-            // 
-            this.checkBoxMuxAudio.AutoSize = true;
-            this.checkBoxMuxAudio.Location = new System.Drawing.Point(8, 284);
-            this.checkBoxMuxAudio.Name = "checkBoxMuxAudio";
-            this.checkBoxMuxAudio.Size = new System.Drawing.Size(341, 20);
-            this.checkBoxMuxAudio.TabIndex = 8;
-            this.checkBoxMuxAudio.Text = "Combine Mic audio with computer audio (if available)";
-            this.checkBoxMuxAudio.UseVisualStyleBackColor = true;
-            this.checkBoxMuxAudio.CheckedChanged += new System.EventHandler(this.checkBoxMuxAudio_CheckedChanged);
-            // 
-            // label6
-            // 
-            this.label6.AutoSize = true;
-            this.label6.Location = new System.Drawing.Point(8, 313);
-            this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(146, 16);
-            this.label6.TabIndex = 9;
-            this.label6.Text = "Computer audio status: ";
-            // 
-            // lblComputerAudioStatus
-            // 
-            this.lblComputerAudioStatus.AutoSize = true;
-            this.lblComputerAudioStatus.Location = new System.Drawing.Point(172, 313);
-            this.lblComputerAudioStatus.Name = "lblComputerAudioStatus";
-            this.lblComputerAudioStatus.Size = new System.Drawing.Size(44, 16);
-            this.lblComputerAudioStatus.TabIndex = 9;
-            this.lblComputerAudioStatus.Text = "Status";
+            this.listBoxAllAudioSources.FormattingEnabled = true;
+            this.listBoxAllAudioSources.ItemHeight = 16;
+            this.listBoxAllAudioSources.Location = new System.Drawing.Point(12, 250);
+            this.listBoxAllAudioSources.Name = "listBoxAllAudioSources";
+            this.listBoxAllAudioSources.SelectionMode = System.Windows.Forms.SelectionMode.None;
+            this.listBoxAllAudioSources.Size = new System.Drawing.Size(450, 132);
+            this.listBoxAllAudioSources.TabIndex = 8;
             // 
             // AudioSourceForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(695, 346);
-            this.Controls.Add(this.lblComputerAudioStatus);
-            this.Controls.Add(this.label6);
-            this.Controls.Add(this.checkBoxMuxAudio);
-            this.Controls.Add(this.btnClear);
-            this.Controls.Add(this.btnAudioSrsAddManual);
-            this.Controls.Add(this.tbPreferredManualSource);
-            this.Controls.Add(this.label4);
+            this.ClientSize = new System.Drawing.Size(484, 436);
+            this.Controls.Add(this.listBoxAllAudioSources);
+            this.Controls.Add(this.labelAvailableSources);
+            this.Controls.Add(this.lblComputerAudioStatusValue);
+            this.Controls.Add(this.labelComputerAudioStatus);
             this.Controls.Add(this.btnAudioSourceDiscard);
             this.Controls.Add(this.btnAudioSourceOk);
-            this.Controls.Add(this.listBoxPreferredAudioSources);
-            this.Controls.Add(this.listBoxAvailableAudioSources);
-            this.Controls.Add(this.label5);
-            this.Controls.Add(this.label2);
-            this.Controls.Add(this.label3);
-            this.Controls.Add(this.label1);
+            this.Controls.Add(this.comboBoxMicrophone);
+            this.Controls.Add(this.labelSelectMicrophone);
+            this.Controls.Add(this.groupBoxAudioMode);
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+            this.MaximizeBox = false;
+            this.MinimizeBox = false;
             this.Name = "AudioSourceForm";
-            this.Text = "AudioSourceForm";
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
+            this.Text = "Audio Source Configuration";
+            this.groupBoxAudioMode.ResumeLayout(false);
+            this.groupBoxAudioMode.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
         }
 
         #endregion
-        private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.ListBox listBoxAvailableAudioSources;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.ListBox listBoxPreferredAudioSources;
-        private System.Windows.Forms.Label label3;
+        private System.Windows.Forms.GroupBox groupBoxAudioMode;
+        private System.Windows.Forms.RadioButton radioButtonMixAudio;
+        private System.Windows.Forms.RadioButton radioButtonMicOnly;
+        private System.Windows.Forms.RadioButton radioButtonComputerOnly;
+        private System.Windows.Forms.Label labelSelectMicrophone;
+        private System.Windows.Forms.ComboBox comboBoxMicrophone;
         private System.Windows.Forms.Button btnAudioSourceOk;
         private System.Windows.Forms.Button btnAudioSourceDiscard;
-        private System.Windows.Forms.Label label4;
-        private System.Windows.Forms.TextBox tbPreferredManualSource;
-        private System.Windows.Forms.Button btnAudioSrsAddManual;
-        private System.Windows.Forms.Label label5;
-        private System.Windows.Forms.Button btnClear;
-        private System.Windows.Forms.CheckBox checkBoxMuxAudio;
-        private System.Windows.Forms.Label label6;
-        private System.Windows.Forms.Label lblComputerAudioStatus;
+        private System.Windows.Forms.Label labelComputerAudioStatus;
+        private System.Windows.Forms.Label lblComputerAudioStatusValue;
+        private System.Windows.Forms.Label labelAvailableSources;
+        private System.Windows.Forms.ListBox listBoxAllAudioSources;
     }
 }

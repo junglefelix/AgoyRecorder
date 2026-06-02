@@ -34,9 +34,9 @@ namespace Common.Helpers
         {
             string arguments = " -list_devices true -f dshow -i dummy";
             string workingDir = Path.GetDirectoryName(ffmpegPath);
-            List<string> lines = ProcessHelper.RunProcessForExitGetOut(ffmpegPath, arguments, workingDir,runHidden: true);
-            List<string> videoSources = lines.Where(l => l != null && l.StartsWith("[dshow") && l.Contains("(video)")).ToList();
-            List<string> audioSources = lines.Where(l => l != null && l.StartsWith("[dshow") && l.Contains("(audio)")).ToList();
+            List<string> lines = ProcessHelper.RunProcessForExitGetOut(ffmpegPath, arguments, workingDir, runHidden: true);
+            List<string> videoSources = lines.Where(l => l != null && (l.StartsWith("[dshow") || l.StartsWith("[in#")) && l.Contains("(video)")).ToList();
+            List<string> audioSources = lines.Where(l => l != null && (l.StartsWith("[dshow") || l.StartsWith("[in#")) && l.Contains("(audio)")).ToList();
             return (videoSources.Select(s => s.Split('"')[1]).ToList(), audioSources.Select(s => s.Split('"')[1]).ToList());
         }
         public void StartRecording(string targetVideoPath, Action<string> callBack = null)

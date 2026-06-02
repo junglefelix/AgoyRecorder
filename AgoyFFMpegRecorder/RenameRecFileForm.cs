@@ -33,5 +33,15 @@ namespace AgoyFFMpegRecorder
         {
             this.Close();
         }
+
+        private void tbFileName_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                btnSetName_Click(sender, e);
+            }
+        }
     }
 }

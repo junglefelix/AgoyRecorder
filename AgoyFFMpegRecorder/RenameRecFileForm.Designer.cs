@@ -39,6 +39,7 @@
             this.tbFileName.Name = "tbFileName";
             this.tbFileName.Size = new System.Drawing.Size(597, 22);
             this.tbFileName.TabIndex = 0;
+            this.tbFileName.KeyDown += new System.Windows.Forms.KeyEventHandler(this.tbFileName_KeyDown);
             // 
             // btnSetName
             // 
@@ -62,6 +63,7 @@
             // 
             // RenameRecFileForm
             // 
+            this.AcceptButton = this.btnSetName;
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(633, 82);
