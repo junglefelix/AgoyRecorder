@@ -51,3 +51,9 @@ gen/
 *.opensdf
 /.vs
 /packages
+
+# Zips made by tools/publish.ps1
+dist/
+
+# Personal Claude Code settings; the skills beside them are shared
+.claude/settings.local.json

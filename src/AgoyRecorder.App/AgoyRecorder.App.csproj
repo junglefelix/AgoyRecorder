@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon: WPF has none of its own. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>AgoyRecorder</AssemblyName>
+    <RootNamespace>AgoyRecorder.App</RootNamespace>
+    <Product>Agoy Recorder</Product>
+    <Version>2.0.0</Version>
+    <ApplicationIcon>..\..\assets\pacifier_big.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- DPI awareness comes from the manifest; this check concerns Windows Forms windows, of which there are none. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Both frameworks have an Application, a Button and so on; WPF's are the ones meant here. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\pacifier_big.ico" Link="Assets\idle.ico" />
+    <Resource Include="..\..\assets\pacifier_red.ico" Link="Assets\recording.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AgoyRecorder.Core\AgoyRecorder.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgoyRecorder.Tests" />
+  </ItemGroup>
+
+</Project>
