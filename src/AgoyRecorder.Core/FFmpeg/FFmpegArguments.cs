@@ -14,7 +14,10 @@ static class FFmpegArguments
         int fps = request.Fps;
         // Video starts at the same zero as the sound: the first picture is held until the next one.
         string steady = $"fps={fps}:start_time=0";
-        string tail = "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=nv12[v]";        // H.264 needs even sizes
+        string size = request.MaxHeight > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"scale=w=-2:h='min(ih,{request.MaxHeight})':flags=lanczos,")
+            : "";
+        string tail = size + "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=nv12[v]";     // encoders need even sizes
 
         // Do not add "-stats_period": FFmpeg looks for the quit request only once per period.
         // Nor "-shortest": it holds back up to 10 s of video while recording.
@@ -59,17 +62,7 @@ static class FFmpegArguments
         }
 
         arguments.AddRange(["-filter_complex", filter, "-map", "[v]", "-map", "0:a"]);
-
-        string quality = request.Quality.ToString(CultureInfo.InvariantCulture);
-        arguments.AddRange(request.Encoder switch
-        {
-            VideoEncoder.H264Qsv => ["-c:v", "h264_qsv", "-global_quality", quality],
-            // Without these the encoder holds back several seconds of video at low frame rates.
-            VideoEncoder.X264 => ["-c:v", "libx264", "-preset", "veryfast", "-crf", quality,
-                "-x264-params", "sliced-threads=1:rc-lookahead=0:sync-lookahead=0"],
-            _ => throw new NotSupportedException("unknown encoder")
-        });
-
+        arguments.AddRange(request.Encoder.Arguments(request.Quality, request.Speed));
         arguments.AddRange(["-c:a", "aac", "-b:a", request.AudioBitrateKbps.ToString(CultureInfo.InvariantCulture) + "k",
             // Without this a quiet screen recording stays in memory for minutes, and is lost
             // entirely if FFmpeg or the computer dies.

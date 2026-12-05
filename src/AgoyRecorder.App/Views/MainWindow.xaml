@@ -43,7 +43,7 @@
         </Grid>
 
         <Button x:Name="ToggleButton" AutomationProperties.AutomationId="Toggle" Style="{StaticResource RecordButton}"
-                Margin="0,8,0,14" IsEnabled="{Binding CanToggle}" Click="OnToggle"
+                Margin="0,8,0,14" IsEnabled="{Binding CanToggle}" Click="OnToggle" ToolTip="{Binding ToggleHint}"
                 AutomationProperties.Name="{Binding ButtonText}">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="ToggleGlyph" FontFamily="{StaticResource Glyphs}" VerticalAlignment="Center" Margin="0,1,8,0">
@@ -61,6 +61,17 @@
                 <TextBlock Text="{Binding ButtonText}" VerticalAlignment="Center" Padding="0,0,2,0" />
             </StackPanel>
         </Button>
+
+        <!-- about to stop for want of sound -->
+        <Border Margin="0,-2,0,12" Padding="12,10" CornerRadius="6"
+                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                Visibility="{Binding HasQuietWarning, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <TextBlock AutomationProperties.AutomationId="Quiet" Text="{Binding QuietText}" TextWrapping="Wrap" />
+                <Button AutomationProperties.AutomationId="KeepRecording" Content="Keep recording" Margin="0,8,0,0"
+                        HorizontalAlignment="Left" Click="OnKeepRecording" />
+            </StackPanel>
+        </Border>
 
         <!-- choices -->
         <Grid>

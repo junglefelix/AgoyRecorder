@@ -1,3 +1,4 @@
+using AgoyRecorder.Core.Audio;
 using AgoyRecorder.Core.Recording;
 using AgoyRecorder.Core.Video;
 
@@ -12,6 +13,8 @@ public sealed class RecorderTests : IDisposable
     readonly List<string> _warnings = [];
     readonly Recorder _recorder;
     string? _planError, _startError;
+    TimeSpan? _quietLimit;
+    IReadOnlyList<AudioInput> _audio = [new(AudioKind.Computer, null)];
 
     public RecorderTests()
     {
@@ -37,7 +40,9 @@ public sealed class RecorderTests : IDisposable
         {
             FFmpegPath = "ffmpeg.exe",
             OutputPath = RecordingNames.Unique(_folder.Path, name ?? "automatic.mkv"),
-            Video = new MonitorVideo(FakeInventory.Monitor("DISPLAY2", 0))
+            Video = new MonitorVideo(FakeInventory.Monitor("DISPLAY2", 0)),
+            Audio = _audio,
+            StopAfterQuiet = _quietLimit
         }, [], null);
 
     async Task Started() => Assert.Null(await _recorder.StartAsync());
@@ -97,13 +102,13 @@ public sealed class RecorderTests : IDisposable
         _recorder.SetStopAfter(TimeSpan.FromMinutes(1));
 
         _time.Advance(TimeSpan.FromSeconds(59));
-        _recorder.CheckStopAfter();
+        _recorder.CheckLimits();
         Assert.Equal(RecorderState.Recording, _recorder.State);
         Assert.Equal(TimeSpan.FromSeconds(1), _recorder.StopsIn);
 
         var finished = NextResult();
         _time.Advance(TimeSpan.FromSeconds(1));
-        _recorder.CheckStopAfter();
+        _recorder.CheckLimits();
 
         Assert.True((await finished).Saved);
         Assert.Equal(RecorderState.Idle, _recorder.State);
@@ -128,9 +133,81 @@ public sealed class RecorderTests : IDisposable
 
         await Started();
         _time.Advance(TimeSpan.FromHours(3));
-        _recorder.CheckStopAfter();
+        _recorder.CheckLimits();
 
         Assert.Null(_recorder.StopAfter);
+        Assert.Equal(RecorderState.Recording, _recorder.State);
+    }
+
+    [Fact]
+    public async Task ALongQuietIsWarnedOfAndThenEndsTheRecording()
+    {
+        _quietLimit = TimeSpan.FromMinutes(30);
+        var warnings = new List<TimeSpan>();
+        _recorder.QuietWarning += warnings.Add;
+        await Started();
+
+        _sessions[0].QuietFor = TimeSpan.FromMinutes(28);
+        _recorder.CheckLimits();
+        Assert.Empty(warnings);
+        Assert.Null(_recorder.StopsForQuietIn);
+
+        _sessions[0].QuietFor = TimeSpan.FromMinutes(29);
+        _recorder.CheckLimits();
+        _recorder.CheckLimits();
+        Assert.Equal([TimeSpan.FromMinutes(1)], warnings);          // once
+        Assert.Equal(TimeSpan.FromMinutes(1), _recorder.StopsForQuietIn);
+
+        var finished = NextResult();
+        _sessions[0].QuietFor = TimeSpan.FromMinutes(30);
+        _recorder.CheckLimits();
+
+        var result = await finished;
+        Assert.True(result.Saved);
+        Assert.Null(result.Error);
+        Assert.Equal("Stopped after 30 minutes without sound.", result.Note);
+    }
+
+    [Fact]
+    public async Task SoundAfterTheWarningCallsItOff()
+    {
+        _quietLimit = TimeSpan.FromMinutes(5);
+        await Started();
+        _sessions[0].QuietFor = TimeSpan.FromSeconds(250);
+        _recorder.CheckLimits();
+        Assert.NotNull(_recorder.StopsForQuietIn);
+
+        _sessions[0].QuietFor = TimeSpan.Zero;
+        _recorder.CheckLimits();
+
+        Assert.Null(_recorder.StopsForQuietIn);
+        Assert.Equal(RecorderState.Recording, _recorder.State);
+    }
+
+    [Fact]
+    public async Task KeepRecordingStartsTheQuietAfresh()
+    {
+        _quietLimit = TimeSpan.FromMinutes(5);
+        await Started();
+        _sessions[0].QuietFor = TimeSpan.FromSeconds(270);
+        _recorder.CheckLimits();
+
+        _recorder.KeepRecording();
+
+        Assert.Null(_recorder.StopsForQuietIn);
+        Assert.Equal(TimeSpan.Zero, _sessions[0].QuietFor);
+    }
+
+    [Fact]
+    public async Task ARecordingWithoutSoundIsNeverEndedForQuiet()
+    {
+        _quietLimit = TimeSpan.FromMinutes(5);
+        _audio = [];
+        await Started();
+
+        _sessions[0].QuietFor = TimeSpan.FromHours(1);
+        _recorder.CheckLimits();
+
         Assert.Equal(RecorderState.Recording, _recorder.State);
     }
 

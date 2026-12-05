@@ -39,7 +39,7 @@ public sealed class MainViewModel : ObservableObject
     Notice? _notice;
     double _computerLevel, _microphoneLevel;
     string _elapsedText = Format(TimeSpan.Zero);
-    string? _stopsInText;
+    string? _stopsInText, _quietText;
     bool _refreshing, _fillingVideo;
 
     /// <param name="post">Runs an action on the interface thread, later.</param>
@@ -51,11 +51,12 @@ public sealed class MainViewModel : ObservableObject
         _system = system;
         _log = log;
         recorder.Changed += () => post(OnRecorderChanged);
-        recorder.Warning += message => post(() => OnWarning(message));
+        recorder.Warning += message => post(() => Warn(message));
+        recorder.QuietWarning += left => post(() => OnQuiet(left));
         recorder.Finished += result => post(() => OnFinished(result));
         settings.Changed += OnSettingsChanged;
         _checkedFFmpeg = settings.Current.FFmpegPath;
-        if (settings.LoadProblem != null) OnWarning(settings.LoadProblem);
+        if (settings.LoadProblem != null) Warn(settings.LoadProblem);
     }
 
     /// <summary>Something the user must not miss.</summary>
@@ -87,6 +88,16 @@ public sealed class MainViewModel : ObservableObject
     };
 
     public bool CanToggle => State is RecorderState.Idle or RecorderState.Recording;
+
+    public string? StartShortcutText => Nothing(_settings.Current.StartShortcut);
+    public string? StopShortcutText => Nothing(_settings.Current.StopShortcut);
+
+    /// <summary>What the button does and which keys do the same.</summary>
+    public string ToggleHint => (IsRecording ? StopShortcutText : StartShortcutText) is { } keys
+        ? $"{ButtonText} ({keys} from any program)"
+        : ButtonText;
+
+    static string? Nothing(string text) => text.Length == 0 ? null : text;
 
     public string ElapsedText
     {
@@ -146,16 +157,45 @@ public sealed class MainViewModel : ObservableObject
 
     public Task StopAsync() => _recorder.StopAsync();
 
+    /// <summary>A shortcut has been pressed.</summary>
+    public Task DoAsync(ShortcutAction action) => action switch
+    {
+        ShortcutAction.Start => StartAsync(),
+        ShortcutAction.Stop => IsIdle ? Task.CompletedTask : StopAsync(),
+        _ => ToggleAsync()
+    };
+
+    // ----- quiet -----
+
+    /// <summary>Set while a recording is about to be ended because there is nothing to hear.</summary>
+    public string? QuietText
+    {
+        get => _quietText;
+        private set
+        {
+            if (Set(ref _quietText, value)) Raise(nameof(HasQuietWarning));
+        }
+    }
+
+    public bool HasQuietWarning => QuietText != null;
+
+    public void KeepRecording() => _recorder.KeepRecording();
+
+    void OnQuiet(TimeSpan left) => Notification?.Invoke("Nothing to hear",
+        $"The recording stops in {Math.Ceiling(left.TotalSeconds)} seconds. Open Agoy Recorder to keep it going.");
+
     void OnRecorderChanged()
     {
         Raise(nameof(State), nameof(IsIdle), nameof(IsRecording), nameof(StatusText), nameof(ButtonText),
-            nameof(CanToggle), nameof(FileNameText), nameof(FileNameHint), nameof(SelectedStopAfter));
+            nameof(ToggleHint), nameof(CanToggle), nameof(FileNameText), nameof(FileNameHint), nameof(SelectedStopAfter));
         UpdateTimes();
     }
 
-    void OnWarning(string message)
+    /// <summary>Shows a warning in the window, and by the clock if the window is not in view.</summary>
+    public void Warn(string message)
     {
         _log("shown: " + message);
+        _warnings.Remove(message);          // said again rather than twice
         _warnings.Add(message);
         Notice = new Notice(NoticeKind.Warning, string.Join("\n", _warnings.TakeLast(WarningsShown)));
         Notification?.Invoke("Agoy Recorder", message);
@@ -200,10 +240,13 @@ public sealed class MainViewModel : ObservableObject
     void UpdateTimes()
     {
         ElapsedText = Format(_recorder.Elapsed);
-        StopsInText = _recorder.StopsIn is { } left
-            ? "Stops in " + Format(TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds)))
+        StopsInText = _recorder.StopsIn is { } left ? "Stops in " + Countdown(left) : null;
+        QuietText = _recorder.StopsForQuietIn is { } quiet
+            ? $"Nothing has been played or said for a while. The recording stops in {Countdown(quiet)}."
             : null;
     }
+
+    static string Countdown(TimeSpan left) => Format(TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds)));
 
     static string Format(TimeSpan time) => $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
 
@@ -426,14 +469,14 @@ public sealed class MainViewModel : ObservableObject
 
     void Save(Action<AppSettings> change)
     {
-        if (_settings.Update(change) is { } problem) OnWarning(problem);
+        if (_settings.Update(change) is { } problem) Warn(problem);
     }
 
     void OnSettingsChanged()
     {
         FillVideoChoices();
         Raise(nameof(AudioChoices), nameof(SelectedAudio), nameof(RecordsComputer), nameof(RecordsMicrophone),
-            nameof(RecordingsFolder));
+            nameof(RecordingsFolder), nameof(StartShortcutText), nameof(StopShortcutText), nameof(ToggleHint));
         if (_settings.Current.FFmpegPath != _checkedFFmpeg)
         {
             _checkedFFmpeg = _settings.Current.FFmpegPath;
@@ -445,6 +488,28 @@ public sealed class MainViewModel : ObservableObject
     public async Task LookAgainAsync()
     {
         await CheckFFmpegAsync();
+        _ = TryEncodersAsync();
         await RefreshSourcesAsync();
+    }
+
+    // Finding out which encoder works takes a moment, so it is done before the first recording asks.
+    Task TryEncodersAsync()
+    {
+        var settings = _settings.Current;
+        return Task.Run(() =>
+        {
+            try
+            {
+                var ffmpeg = _system.CheckFFmpeg(settings.FFmpegPath);
+                if (!ffmpeg.Ok) return;
+                var selection = EncoderSelection.Choose(settings.Codec, settings.Encoder,
+                    e => _system.CanEncode(ffmpeg.Path!, e));
+                _log("encoder: " + (selection.Encoder?.Description ?? selection.Error));
+            }
+            catch (Exception ex)
+            {
+                _log("trying the encoders: " + ex.Message);
+            }
+        });
     }
 }

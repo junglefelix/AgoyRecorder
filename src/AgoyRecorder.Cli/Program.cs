@@ -25,7 +25,9 @@ try
             Console.WriteLine("""
                 usage:
                   devices
-                  record [--seconds N] [--fps 10] [--monitor N | --webcam NAME] [--encoder qsv|x264]
+                  record [--seconds N] [--fps 10] [--monitor N | --webcam NAME] [--codec h264|h265|av1]
+                         [--encoder automatic|graphics|processor] [--quality N] [--speed fast|normal|thorough]
+                         [--height N] [--quiet-minutes N]
                          [--computer default|none|NAME] [--mic default|none|NAME] [--name FILE]
                          [--synctest] [--stems] [--out FOLDER] [--ffmpeg PATH]
                   analyze FILE.mkv [--ffmpeg PATH]
@@ -81,10 +83,12 @@ static async Task<int> Record(Options options)
         var plan = RecordingPlanner.Plan(settings, inventory, name, DateTime.Now);
         if (plan.Request is not { } request) return plan;
         logPath = Path.ChangeExtension(request.OutputPath, ".log");
+        Log($"{request.Encoder.Name}, quality {options.Quality ?? request.Quality}, {request.Fps} per second");
         return plan with
         {
             Request = request with
             {
+                Quality = options.Quality ?? request.Quality,
                 FFmpegLogPath = Path.ChangeExtension(request.OutputPath, ".ffmpeg.log"),
                 WriteStems = options.Stems
             }
@@ -93,6 +97,7 @@ static async Task<int> Record(Options options)
 
     var finished = new TaskCompletionSource<RecordingResult>();
     recorder.Finished += result => finished.TrySetResult(result);
+    recorder.QuietWarning += left => Log($"nothing to hear: stopping in {left.TotalSeconds:F0} s unless there is sound");
     using var sleep = new SuspendWatcher(recorder.StopForSleep, Log);
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; _ = recorder.StopAsync(); };
 

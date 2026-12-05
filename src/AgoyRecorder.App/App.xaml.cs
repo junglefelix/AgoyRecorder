@@ -30,6 +30,8 @@ public partial class App : Application
     TrayIcon? _tray;
     IdleMeters? _meters;
     SuspendWatcher? _sleep;
+    HotKeys? _hotKeys;
+    IReadOnlyList<(Shortcut Keys, ShortcutAction Action)> _shortcuts = [];
     DispatcherTimer? _timer;
     SettingsWindow? _settingsWindow;
     RenameWindow? _renameWindow;
@@ -76,6 +78,9 @@ public partial class App : Application
             if (!_window.IsActive) _tray.Notify(title, text);
         };
         _sleep = new SuspendWatcher(_recorder.StopForSleep, Log);
+        _hotKeys = new HotKeys(action => _ = _model.DoAsync(action));
+        _settings.Changed += () => UseShortcuts(always: false);
+        UseShortcuts(always: true);
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
         _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(ShowMainWindow));
         _timer = new DispatcherTimer(TickInterval, DispatcherPriority.Background, (_, _) => Tick(), Dispatcher);
@@ -162,12 +167,27 @@ public partial class App : Application
             return;
         }
         _settingsWindow = new SettingsWindow(new SettingsViewModel(_settings, _system), recording: !_model.IsIdle);
+        _hotKeys?.Release();            // so that the keys in use can be typed into the window
         try
         {
             MessageWindow.Place(_settingsWindow, _window);
             _settingsWindow.ShowDialog();
         }
-        finally { _settingsWindow = null; }
+        finally
+        {
+            _settingsWindow = null;
+            UseShortcuts(always: true);
+        }
+    }
+
+    void UseShortcuts(bool always)
+    {
+        if (_hotKeys == null || _settingsWindow != null || Exiting) return;
+        var wanted = Shortcut.Wanted(_settings.Current);
+        if (!always && wanted.SequenceEqual(_shortcuts)) return;
+        _shortcuts = wanted;
+        foreach (var refused in _hotKeys.Use(wanted))
+            _model.Warn($"The shortcut {refused} does not work, because another program uses it. Choose another in the settings.");
     }
 
     internal void ShowRename()
@@ -244,6 +264,7 @@ public partial class App : Application
         _timer?.Stop();
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
         _sleep?.Dispose();
+        _hotKeys?.Dispose();
         _recorder?.Dispose();
         _meters?.Dispose();
         _tray?.Dispose();

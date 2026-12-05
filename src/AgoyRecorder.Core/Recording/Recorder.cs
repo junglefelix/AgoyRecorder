@@ -17,6 +17,7 @@ public sealed class Recorder : IDisposable
     static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(500);
     static readonly TimeSpan SleepWait = TimeSpan.FromSeconds(2);
     internal const string SleepNote = "Stopped because the computer was going to sleep.";
+    static readonly TimeSpan QuietNotice = TimeSpan.FromMinutes(1);    // warning before stopping for quiet
 
     readonly Func<string?, PlanResult> _plan;
     readonly Func<RecordingRequest, IRecordingSession> _create;
@@ -27,6 +28,8 @@ public sealed class Recorder : IDisposable
     IRecordingSession? _session;
     ITimer? _timer;
     long _startedAt, _stopAfterFrom;
+    TimeSpan? _quietLimit;
+    bool _quietWarned;
 
     /// <param name="plan">Turns a wanted file name (or null) into a recording, using the current settings.</param>
     public Recorder(Func<string?, PlanResult> plan, Action<string> log)
@@ -47,6 +50,12 @@ public sealed class Recorder : IDisposable
     public event Action? Changed;
 
     public event Action<string>? Warning;
+
+    /// <summary>
+    /// It has been quiet for long: the recording ends after the time given unless there is sound
+    /// again or <see cref="KeepRecording"/> is called.
+    /// </summary>
+    public event Action<TimeSpan>? QuietWarning;
 
     /// <summary>A recording has ended, for whatever reason.</summary>
     public event Action<RecordingResult>? Finished;
@@ -79,6 +88,20 @@ public sealed class Recorder : IDisposable
         }
     }
 
+    /// <summary>Time left until quiet ends the recording, once that has been warned of.</summary>
+    public TimeSpan? StopsForQuietIn =>
+        State == RecorderState.Recording && _quietWarned && _quietLimit is { } limit && _session is { } session
+            ? TimeSpan.FromTicks(Math.Max(0, (limit - session.QuietFor).Ticks))
+            : null;
+
+    /// <summary>Goes on recording although it has been quiet.</summary>
+    public void KeepRecording()
+    {
+        _session?.ResetQuiet();
+        _quietWarned = false;
+        Changed?.Invoke();
+    }
+
     /// <returns>Null once recording, otherwise why it could not start.</returns>
     public async Task<string?> StartAsync()
     {
@@ -109,12 +132,14 @@ public sealed class Recorder : IDisposable
             var recorded = session.Start();
 
             _session = session;
+            _quietLimit = request.Audio.Count > 0 ? request.StopAfterQuiet : null;
+            _quietWarned = false;
             CurrentFile = request.OutputPath;
             NextName = null;
             // Time is counted from where the file begins, which is a little before now.
             _startedAt = _stopAfterFrom = _time.GetTimestamp() - (long)(recorded.TotalSeconds * _time.TimestampFrequency);
             SetState(RecorderState.Recording);
-            _timer = _time.CreateTimer(_ => CheckStopAfter(), null, TickInterval, TickInterval);
+            _timer = _time.CreateTimer(_ => CheckLimits(), null, TickInterval, TickInterval);
             return null;
         }
         catch (Exception ex)
@@ -193,6 +218,7 @@ public sealed class Recorder : IDisposable
         _session = null;
         CurrentFile = null;
         NewName = null;
+        _quietWarned = false;
         StopAfter = null;           // "stop after" belongs to one recording
         SetState(RecorderState.Idle);
         return result;
@@ -233,10 +259,37 @@ public sealed class Recorder : IDisposable
         Changed?.Invoke();
     }
 
-    internal void CheckStopAfter()
+    /// <summary>Ends the recording when "stop after" or a long quiet says so.</summary>
+    internal void CheckLimits()
     {
-        if (_session is { } session && StopsIn <= TimeSpan.Zero) _ = EndAsync(session);
+        if (_session is not { } session) return;
+        if (StopsIn <= TimeSpan.Zero) _ = EndAsync(session);
+        else if (_quietLimit is { } limit && State == RecorderState.Recording) CheckQuiet(session, limit);
     }
+
+    void CheckQuiet(IRecordingSession session, TimeSpan limit)
+    {
+        var quiet = session.QuietFor;
+        var notice = limit > QuietNotice * 2 ? QuietNotice : limit / 2;
+        if (quiet >= limit)
+            _ = EndAsync(session, note: QuietNote(limit));
+        else if (quiet >= limit - notice)
+        {
+            if (_quietWarned) return;
+            _quietWarned = true;
+            _log($"quiet for {quiet.TotalSeconds:F0} s");
+            QuietWarning?.Invoke(limit - quiet);
+            Changed?.Invoke();
+        }
+        else if (_quietWarned)
+        {
+            _quietWarned = false;
+            Changed?.Invoke();
+        }
+    }
+
+    internal static string QuietNote(TimeSpan limit) =>
+        $"Stopped after {limit.TotalMinutes:0} {(limit.TotalMinutes == 1 ? "minute" : "minutes")} without sound.";
 
     /// <summary>Names the current recording, or the next one if idle. An empty name means automatic.</summary>
     public bool TrySetName(string input, out string error)

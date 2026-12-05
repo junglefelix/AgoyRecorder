@@ -1,7 +1,7 @@
 # Agoy Recorder modernization plan
 
-**Status:** agreed on 2026-12-05. Stage 1 approved the same day. Stages 2 and 3 done on branch
-`modernize`, waiting for the owner's review. Stage 4 next.
+**Status:** agreed on 2026-12-05. Stage 1 approved the same day. Stages 2-4 done on branch
+`modernize`, waiting for the owner's review and for a try of the zip on another computer.
 
 ## Goals
 
@@ -234,6 +234,65 @@ Choices made while building it:
 - Choosing the leftmost monitor is remembered as "leftmost", not as that monitor.
 - "Stop after" offers 1 minute, 30 minutes, 1 hour and 2 hours.
 
+### Stage 4 results (2026-12-05)
+
+Added: H.264, H.265 and AV1 on a graphics chip or the processor; three presets and advanced
+settings; system-wide shortcuts; ending a recording after a long quiet; a zip
+(`tools/publish.ps1`, about 155 MB) with the app, .NET and FFmpeg. Unit tests: 161.
+
+**Codecs**, final settings, two 2-minute samples of existing 1080p, 10 fps recordings. VMAF is
+against the sample, which was already compressed, so compare the rows with each other.
+
+| Encoder, quality | Meeting with screen sharing, MB/hour (VMAF) | Mostly static call, MB/hour (VMAF) | CPU cores |
+|------------------|--------------------------------------------:|-----------------------------------:|----------:|
+| H.264 graphics chip, 25 (default) | 112 (94.6) | 11 (96.4) | < 0.05 |
+| H.265 graphics chip, 26 | 65 (93.9) | 10 (96.6) | < 0.05 |
+| AV1 graphics chip, 28 | 78 (94.1) | 11 (96.3) | < 0.05 |
+| H.264 processor, 27 | 313 (95.3) | 49 (96.7) | 0.4-0.7 |
+| H.265 processor, 24 | 123 (95.1) | 13 (96.7) | 0.9-1.3 |
+| AV1 processor, 43 | 66 (93.8) | 20 (96.8) | 0.9-1.4 |
+
+The CPU figures for the processor encoders are for encoding alone, at 10 fps.
+
+Recommendation for the main computer: H.264 stays the default because it plays everywhere. H.265 on
+the graphics chip is worth choosing for recordings kept for oneself: about 40% smaller in meetings
+at no extra load. AV1 offers nothing over it here.
+
+Text was checked by eye on enlarged details of a generated screen video (code, a document, a slide):
+readable with every encoder at the Balanced and Small file levels.
+
+**Stopping and encoder delay.** FFmpeg takes in sound only as fast as pictures leave the encoder, so
+an encoder that holds pictures back delays stopping. With the settings chosen, the wait at 10 fps was
+0.4 s (H.264 graphics), 0.6-0.7 s (H.265, AV1 graphics), 0.3 s (H.264 processor), 0.9 s (H.265
+processor) and 1.2 s (AV1 processor); up to 1.7 s at 5 fps. Every recording decoded without
+errors, and sound covered everything up to the moment of stopping. The picture runs on, silently, for
+up to 2 s beyond it.
+
+**Silence.** A recording with the limit at 1 minute warned after 30 s, started counting again after a
+4 s test tone, and ended 60 s after the tone. Sound means two seconds out of any ten above -60 dB
+(computer) or -50 dB (microphone); the LifeCam in a quiet room measured -62 dB.
+
+**Application, driven automatically:** the 38 checks of Stage 3 pass again, and 32 new ones: choosing
+codec, encoder and preset; typing, removing and saving shortcuts; starting and stopping with
+shortcuts while minimized; one shortcut for both; a shortcut taken by another program being
+reported; the quiet warning, "Keep recording" and the automatic stop. The zip, unpacked into an empty
+folder, ran with its own .NET and FFmpeg.
+
+Choices made while building it:
+
+- A quality level set by hand is forgotten when the codec or encoder changes, because scales differ.
+- Shortcuts are released while the settings window is open, so that they can be typed into it.
+- No popup when a shortcut starts a recording; the tray icon turns red.
+- The quiet limit does not apply to a recording without sound.
+
+Not tested:
+
+- The zip on another computer (the Stage 4 criterion).
+- NVIDIA and AMD encoders: this computer has neither. If one fails its trial, the processor is used.
+- Long recordings with H.265 or AV1.
+- How the tray notifications look.
+- A shortcut pressed while a program run as administrator is in front.
+
 ## Technical approach (proven in Stage 1)
 
 - **Video:** FFmpeg `gfxcapture` with `dup_frames` is preferred; `ddagrab` works today but ends on screen lock. The monitor is picked by desktop position. Webcams stay on `dshow`. If `gfxcapture` fails the tests, the app captures frames itself.
@@ -247,7 +306,7 @@ Choices made while building it:
 - Windows loopback capture can deliver no data during silence, so silence must be filled in.
 - Graphics-chip encoders differ between computers. Detect what works and fall back to the CPU.
 
-## Codec measurements
+## Codec measurements made for planning
 
 Two 2-minute samples of existing 1080p, 10 fps recordings, re-encoded on the main computer. Quality is the VMAF score out of 100 against the sample, which was already compressed, so compare the rows with each other.
 

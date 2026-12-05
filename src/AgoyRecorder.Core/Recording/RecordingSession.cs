@@ -151,11 +151,15 @@ sealed class RecordingSession(RecordingRequest request, Action<string> log) : IR
         return new(computer, microphone);
     }
 
+    public TimeSpan QuietFor => _mixer?.Quiet ?? TimeSpan.Zero;
+
+    public void ResetQuiet() => _mixer?.ResetQuiet();
+
     public string Describe()
     {
         var parts = _sources.Select(s =>
             $"{s.Label} correction {s.Timeline.CorrectionPpm,5:F0} ppm error {s.Timeline.ErrorMs,5:F1} ms jumps {s.Timeline.Snaps}");
-        return $"audio={_mixer?.SecondsProduced ?? 0,6:F1} | {string.Join(" | ", parts)}";
+        return $"audio={_mixer?.SecondsProduced ?? 0,6:F1} quiet={QuietFor.TotalSeconds,4:F0} | {string.Join(" | ", parts)}";
     }
 
     public void Dispose()

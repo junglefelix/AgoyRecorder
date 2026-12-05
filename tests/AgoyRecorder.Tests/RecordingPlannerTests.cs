@@ -95,6 +95,85 @@ public sealed class RecordingPlannerTests : IDisposable
     }
 
     [Fact]
+    public void AGraphicsChipIsUsedWhenOneCanAndNothingNeedsSaying()
+    {
+        var plan = Plan();
+
+        Assert.Equal("h264_qsv", plan.Request!.Encoder.Name);
+        Assert.Equal(25, plan.Request.Quality);
+        Assert.Empty(plan.Warnings);
+        Assert.Equal(TimeSpan.FromMinutes(30), plan.Request.StopAfterQuiet);
+    }
+
+    [Theory]
+    [InlineData(VideoCodec.H264, "libx264", false)]         // light enough not to mention
+    [InlineData(VideoCodec.Av1, "libsvtav1", true)]
+    public void WithoutAGraphicsChipTheProcessorEncodes(VideoCodec codec, string expected, bool warned)
+    {
+        _settings.Codec = codec;
+        _system.Encodes = e => !e.IsGraphics;
+
+        var plan = Plan();
+
+        Assert.Equal(expected, plan.Request!.Encoder.Name);
+        Assert.Equal(warned, plan.Warnings.Count == 1);
+    }
+
+    [Fact]
+    public void AskingForAGraphicsChipThatIsNotThereIsAnswered()
+    {
+        _settings.Encoder = EncoderPreference.Graphics;
+        _system.Encodes = e => !e.IsGraphics;
+
+        Assert.Contains("H.264", Assert.Single(Plan().Warnings));
+    }
+
+    [Fact]
+    public void ACodecNothingCanEncodeIsAnError()
+    {
+        _settings.Codec = VideoCodec.H265;
+        _system.Encodes = e => e.Codec == VideoCodec.H264;
+
+        var plan = Plan();
+
+        Assert.Null(plan.Request);
+        Assert.Contains("H.265", plan.Error);
+    }
+
+    [Fact]
+    public void TheQualityFollowsThePresetOnEachScale()
+    {
+        _settings.Codec = VideoCodec.Av1;
+        _settings.Encoder = EncoderPreference.Processor;
+        QualityPresets.Apply(_settings, QualityPreset.HighQuality);
+
+        var request = Plan().Request!;
+
+        Assert.Equal(30, request.Fps);
+        Assert.Equal(38, request.Quality);                  // 43 usually, sharper by 5 on a scale to 63
+    }
+
+    [Fact]
+    public void AQualityChosenByHandIsUsedOnlyOnTheScaleItWasChosenOn()
+    {
+        _settings.Quality = 19;
+        Assert.Equal(19, Plan().Request!.Quality);
+
+        _settings.Codec = VideoCodec.Av1;
+        _settings.Encoder = EncoderPreference.Processor;
+
+        Assert.Equal(43, Plan().Request!.Quality);
+    }
+
+    [Fact]
+    public void StoppingForQuietCanBeSwitchedOff()
+    {
+        _settings.StopAfterQuietMinutes = 0;
+
+        Assert.Null(Plan().Request!.StopAfterQuiet);
+    }
+
+    [Fact]
     public void AFolderThatCannotBeCreatedIsExplained()
     {
         _settings.RecordingsFolder = _folder.Create("a-file") + @"\below";

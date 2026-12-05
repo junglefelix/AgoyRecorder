@@ -31,12 +31,16 @@ sealed class FakeInventory : ISystemInventory
     public List<AudioDevice> Outputs = [new("out-1", "Speakers", true)];
     public List<AudioDevice> Microphones = [new("mic-1", "LifeCam microphone", true)];
 
+    /// <summary>The encoders that work on the pretend computer: those of an Intel machine.</summary>
+    public Func<VideoEncoder, bool> Encodes = e => e.Hardware is EncoderHardware.Intel or EncoderHardware.Processor;
+
     public static MonitorInfo Monitor(string name, int left) => new(name, left, 0, 1920, 1080, left == 0, left + 100);
 
     public FFmpegStatus CheckFFmpeg(string? configured) => FFmpeg;
     public IReadOnlyList<MonitorInfo> Monitors() => MonitorList;
     public IReadOnlyList<string> Webcams(string ffmpegPath) => WebcamList;
     public IReadOnlyList<AudioDevice> AudioDevices(AudioKind kind) => kind == AudioKind.Computer ? Outputs : Microphones;
+    public bool CanEncode(string ffmpegPath, VideoEncoder encoder) => Encodes(encoder);
 }
 
 /// <summary>Time that only moves when a test says so.</summary>
@@ -83,5 +87,7 @@ sealed class FakeSession(RecordingRequest request) : IRecordingSession
     public void Warn(string message) => Warning?.Invoke(message);
     public AudioLevels TakeLevels() => new(0.5f, 0.25f);
     public string Describe() => "fake";
+    public TimeSpan QuietFor { get; set; }
+    public void ResetQuiet() => QuietFor = TimeSpan.Zero;
     public void Dispose() => Disposed = true;
 }

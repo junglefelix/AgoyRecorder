@@ -222,6 +222,45 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AQuietRecordingIsAnnouncedAndCanBeKept()
+    {
+        var model = Model();
+        var notified = new List<string>();
+        model.Notification += (title, _) => notified.Add(title);
+        await model.StartAsync();
+
+        _sessions[0].QuietFor = TimeSpan.FromSeconds(29 * 60 + 10);
+        _recorder.CheckLimits();
+
+        Assert.True(model.HasQuietWarning);
+        Assert.EndsWith("stops in 00:00:50.", model.QuietText);
+        Assert.Equal(["Nothing to hear"], notified);
+
+        model.KeepRecording();
+
+        Assert.False(model.HasQuietWarning);
+        Assert.True(model.IsRecording);
+    }
+
+    [Fact]
+    public async Task ShortcutsStartAndStop()
+    {
+        var model = Model();
+        Assert.Equal("Start recording (Ctrl+Alt+R from any program)", model.ToggleHint);
+
+        await model.DoAsync(ShortcutAction.Stop);
+        Assert.Empty(_sessions);
+
+        await model.DoAsync(ShortcutAction.Start);
+        await model.DoAsync(ShortcutAction.Start);
+        Assert.Single(_sessions);
+        Assert.True(model.IsRecording);
+
+        await model.DoAsync(ShortcutAction.Toggle);
+        Assert.True(model.IsIdle);
+    }
+
+    [Fact]
     public async Task RenamingShowsTheNewName()
     {
         var model = Model();
@@ -284,6 +323,71 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public async Task ChoosingAPresetSetsItsValuesAndChangingOneIsNoticed()
+    {
+        var window = new SettingsViewModel(_settings, _system);
+        await window.LookAsync();
+
+        window.HighQualityChosen = true;
+        Assert.Equal(30, window.Fps);
+        Assert.Equal(192, window.AudioBitrateKbps);
+        Assert.Equal(21, window.Quality);
+        Assert.False(window.PresetAdjusted);
+
+        window.Fps = 15;
+        Assert.True(window.PresetAdjusted);
+
+        window.BackToPreset();
+        Assert.Equal(30, window.Fps);
+        Assert.Null(window.Save());
+        Assert.Equal(QualityPreset.HighQuality, _settings.Current.Preset);
+        Assert.Null(_settings.Current.Quality);
+    }
+
+    [Fact]
+    public async Task TheQualityScaleFollowsTheEncoder()
+    {
+        var window = new SettingsViewModel(_settings, _system);
+        await window.LookAsync();
+        window.Quality = 19;
+        Assert.True(window.PresetAdjusted);
+
+        window.Codec = VideoCodec.Av1;
+        window.Preference = EncoderPreference.Processor;
+        await window.ChooseEncoderAsync();
+
+        Assert.Equal(63, window.QualityMaximum);
+        Assert.Equal(43, window.Quality);
+        Assert.StartsWith("Will use AV1 on the processor.", window.WillUse);
+        Assert.False(window.PresetAdjusted);
+    }
+
+    [Fact]
+    public async Task ACodecThatCannotBeEncodedHereIsSaidSo()
+    {
+        _system.Encodes = e => e.Codec != VideoCodec.Av1;
+        var window = new SettingsViewModel(_settings, _system) { Codec = VideoCodec.Av1 };
+
+        await window.ChooseEncoderAsync();
+
+        Assert.True(window.WillUseProblem);
+        Assert.False(window.CanSetQuality);
+    }
+
+    [Fact]
+    public void ShortcutsAreSavedAndANonsenseOneRefused()
+    {
+        var window = new SettingsViewModel(_settings, _system) { StartShortcut = "F9", StopShortcut = "" };
+        Assert.Equal("None", window.StopShortcutText);
+        Assert.Null(window.Save());
+        Assert.Equal("F9", _settings.Current.StartShortcut);
+        Assert.Equal("", _settings.Current.StopShortcut);
+
+        window.StartShortcut = "R";
+        Assert.NotNull(window.Save());
+    }
 
     [Fact]
     public void NothingChangesUntilSaved()

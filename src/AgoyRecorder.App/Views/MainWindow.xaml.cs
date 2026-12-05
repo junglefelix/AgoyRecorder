@@ -72,4 +72,6 @@ public partial class MainWindow : Window
     }
 
     void OnDismiss(object sender, RoutedEventArgs e) => _model.DismissNotice();
+
+    void OnKeepRecording(object sender, RoutedEventArgs e) => _model.KeepRecording();
 }

@@ -61,8 +61,11 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(new MenuItem { Header = "Status: " + Status, IsEnabled = false });
         menu.Items.Add(Item("Open Agoy Recorder", _app.ShowMainWindow));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item(_model.IsIdle ? "Start recording" : "Stop recording",
-            () => _ = _model.ToggleAsync(), _model.CanToggle));
+        if (_model.HasQuietWarning) menu.Items.Add(Item("Keep recording although it is quiet", _model.KeepRecording));
+        var toggle = Item(_model.IsIdle ? "Start recording" : "Stop recording",
+            () => _ = _model.ToggleAsync(), _model.CanToggle);
+        toggle.InputGestureText = (_model.IsIdle ? _model.StartShortcutText : _model.StopShortcutText) ?? "";
+        menu.Items.Add(toggle);
 
         var stopAfter = new MenuItem { Header = "Stop after" };
         foreach (var choice in _model.StopAfterChoices)

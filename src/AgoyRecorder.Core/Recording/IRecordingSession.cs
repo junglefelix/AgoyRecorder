@@ -21,6 +21,12 @@ interface IRecordingSession : IDisposable
 
     AudioLevels TakeLevels();
 
+    /// <summary>How long there has been nothing to hear.</summary>
+    TimeSpan QuietFor { get; }
+
+    /// <summary>Starts counting the quiet afresh.</summary>
+    void ResetQuiet();
+
     /// <summary>One line of technical detail, for logs.</summary>
     string Describe();
 }

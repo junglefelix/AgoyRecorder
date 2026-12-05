@@ -19,6 +19,7 @@ sealed class AudioMixer : IDisposable
     readonly long _startTime;
     readonly Action<string> _log, _warn;
     readonly BlockingCollection<byte[]> _queue = new();
+    readonly SilenceDetector _silence = new();
     readonly CancellationTokenSource _stop = new();
     readonly Thread _mixThread, _writeThread, _superviseThread;
     double _latency = NormalLatency;
@@ -27,6 +28,11 @@ sealed class AudioMixer : IDisposable
     bool _backlogReported;
 
     public double SecondsProduced => Interlocked.Read(ref _frames) / (double)TimelineBuffer.Rate;
+
+    /// <summary>How long no source has had anything to hear.</summary>
+    public TimeSpan Quiet => _silence.Quiet;
+
+    public void ResetQuiet() => _silence.Reset();
 
     /// <summary>How much sound FFmpeg has taken from the pipe, give or take the pipe's small buffer.</summary>
     public double SecondsDelivered => Interlocked.Read(ref _delivered) / (double)TimelineBuffer.Rate;
@@ -82,8 +88,10 @@ sealed class AudioMixer : IDisposable
                     Array.Clear(own);
                     source.ReportLevel(source.Timeline.ReadInto(own));
                     source.Stem?.Write(own);
+                    _silence.Add(source.Kind, own);
                     for (int i = 0; i < mix.Length; i++) mix[i] += own[i];
                 }
+                _silence.Advance(ChunkFrames);
                 for (int i = 0; i < mix.Length; i++) mix[i] = Math.Clamp(mix[i], -1f, 1f);
                 _queue.Add(MemoryMarshal.AsBytes(mix.AsSpan()).ToArray());
                 Interlocked.Add(ref _frames, ChunkFrames);

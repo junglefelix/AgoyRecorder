@@ -20,7 +20,12 @@ public class SettingsTests
         Assert.True(settings.RecordMicrophone);
         Assert.Null(settings.VideoName);
         Assert.Equal(10, settings.Fps);
-        Assert.Equal(VideoEncoder.H264Qsv, settings.Encoder);
+        Assert.Equal(VideoCodec.H264, settings.Codec);
+        Assert.Equal(EncoderPreference.Automatic, settings.Encoder);
+        Assert.Equal(30, settings.StopAfterQuietMinutes);
+        Assert.Equal("Ctrl+Alt+R", settings.StartShortcut);
+        Assert.Equal("Ctrl+Alt+S", settings.StopShortcut);
+        Assert.True(QualityPresets.IsAsPreset(settings));
     }
 
     [Fact]
@@ -36,7 +41,10 @@ public class SettingsTests
             VideoName = "LifeCam",
             RecordComputerAudio = false,
             Microphone = new DeviceChoice("id-7", "מיקרופון"),
-            Encoder = VideoEncoder.X264
+            Codec = VideoCodec.Av1,
+            Encoder = EncoderPreference.Processor,
+            Quality = 40,
+            QualityScale = 63
         });
         var settings = store.Load().Settings;
 
@@ -44,8 +52,9 @@ public class SettingsTests
         Assert.Equal(VideoSourceKind.Webcam, settings.VideoKind);
         Assert.False(settings.RecordComputerAudio);
         Assert.Equal(new DeviceChoice("id-7", "מיקרופון"), settings.Microphone);
-        Assert.Equal(VideoEncoder.X264, settings.Encoder);
-        Assert.Contains("\"X264\"", File.ReadAllText(store.FilePath));      // readable if edited by hand
+        Assert.Equal(EncoderPreference.Processor, settings.Encoder);
+        Assert.Equal(40, settings.Quality);
+        Assert.Contains("\"Av1\"", File.ReadAllText(store.FilePath));       // readable if edited by hand
     }
 
     [Fact]

@@ -12,6 +12,7 @@ public interface ISystemInventory
     IReadOnlyList<MonitorInfo> Monitors();
     IReadOnlyList<string> Webcams(string ffmpegPath);
     IReadOnlyList<AudioDevice> AudioDevices(AudioKind kind);
+    bool CanEncode(string ffmpegPath, VideoEncoder encoder);
 }
 
 public sealed class WindowsInventory : ISystemInventory
@@ -20,6 +21,7 @@ public sealed class WindowsInventory : ISystemInventory
     public IReadOnlyList<MonitorInfo> Monitors() => Video.Monitors.LeftToRight();
     public IReadOnlyList<string> Webcams(string ffmpegPath) => Video.Webcams.List(ffmpegPath);
     public IReadOnlyList<AudioDevice> AudioDevices(AudioKind kind) => Audio.AudioDevices.List(kind);
+    public bool CanEncode(string ffmpegPath, VideoEncoder encoder) => EncoderProbe.Works(ffmpegPath, encoder);
 }
 
 /// <param name="Request">The recording to make, or null if it cannot be made.</param>
@@ -82,6 +84,14 @@ public static class RecordingPlanner
         if (settings.RecordComputerAudio) Include(AudioKind.Computer, settings.ComputerDevice);
         if (settings.RecordMicrophone) Include(AudioKind.Microphone, settings.Microphone);
 
+        var selection = EncoderSelection.Choose(settings.Codec, settings.Encoder, e => system.CanEncode(ffmpeg.Path!, e));
+        if (selection.Encoder is not { } encoder) return Fail(selection.Error!);
+        if (selection.Note != null) warnings.Add(selection.Note);
+        // A level chosen by hand means nothing on another scale.
+        int quality = settings.Quality is { } chosen && settings.QualityScale == ScaleOf(encoder)
+            ? chosen
+            : QualityPresets.Quality(encoder, settings.Preset);
+
         return new(new RecordingRequest
         {
             FFmpegPath = ffmpeg.Path!,
@@ -89,10 +99,18 @@ public static class RecordingPlanner
             Video = video,
             Audio = audio,
             Fps = settings.Fps,
-            Encoder = settings.Encoder,
-            Quality = settings.Quality,
+            Encoder = encoder,
+            Quality = quality,
+            Speed = settings.Speed,
+            MaxHeight = settings.MaxHeight,
             AudioBitrateKbps = settings.AudioBitrateKbps,
-            WebcamDelayMs = settings.WebcamDelayMs
+            WebcamDelayMs = settings.WebcamDelayMs,
+            StopAfterQuiet = settings.StopAfterQuietMinutes > 0
+                ? TimeSpan.FromMinutes(settings.StopAfterQuietMinutes)
+                : null
         }, warnings, null);
     }
+
+    /// <summary>Which quality scale an encoder uses: most share one running to 51.</summary>
+    public static int ScaleOf(VideoEncoder encoder) => Math.Max(51, encoder.HighestQuality);
 }

@@ -90,7 +90,7 @@ public class FFmpegArgumentsTests
     public void EncoderQualityAndAudioBitrateFollowTheRequest()
     {
         var graphics = Build(Screen() with { Quality = 21, AudioBitrateKbps = 192 });
-        var processor = Build(Screen() with { Encoder = VideoEncoder.X264, Quality = 23 });
+        var processor = Build(Screen() with { Encoder = VideoEncoders.Named("libx264"), Quality = 23 });
 
         Assert.Equal("h264_qsv", After(graphics, "-c:v"));
         Assert.Equal("21", After(graphics, "-global_quality"));
@@ -98,6 +98,60 @@ public class FFmpegArgumentsTests
         Assert.Equal("libx264", After(processor, "-c:v"));
         Assert.Equal("23", After(processor, "-crf"));
         Assert.Contains("rc-lookahead=0", After(processor, "-x264-params"));
+    }
+}
+
+public class EncoderArgumentsTests
+{
+    public static TheoryData<string> Names => new(VideoEncoders.All.Select(e => e.Name));
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void EveryEncoderIsNamedAndGivenAQualityInEachSpeed(string name)
+    {
+        var encoder = VideoEncoders.Named(name);
+        foreach (var speed in Enum.GetValues<EncodingSpeed>())
+        {
+            var arguments = encoder.Arguments(encoder.UsualQuality, speed).ToList();
+            Assert.Equal(["-c:v", name], arguments.Take(2));
+            Assert.Contains(encoder.UsualQuality.ToString(), arguments);
+        }
+    }
+
+    [Theory]
+    [InlineData("libx264", "-x264-params", "rc-lookahead=0")]
+    [InlineData("libx265", "-x265-params", "rc-lookahead=4")]
+    [InlineData("libsvtav1", "-svtav1-params", "lookahead=0")]
+    public void EncodersOnTheProcessorHardlyLookAhead(string name, string option, string expected)
+    {
+        var arguments = VideoEncoders.Named(name).Arguments(30, EncodingSpeed.Normal).ToList();
+
+        Assert.Contains(expected, arguments[arguments.IndexOf(option) + 1]);
+    }
+
+    [Fact]
+    public void AQualityOutsideTheScaleIsBroughtIn()
+    {
+        var arguments = VideoEncoders.Named("h264_qsv").Arguments(200, EncodingSpeed.Normal).ToList();
+
+        Assert.Equal("51", arguments[arguments.IndexOf("-global_quality") + 1]);
+    }
+
+    [Fact]
+    public void ATallPictureIsReducedOnlyWhenAsked()
+    {
+        var plain = new RecordingRequest
+        {
+            FFmpegPath = "ffmpeg.exe",
+            OutputPath = "a.mkv",
+            Video = new WebcamVideo("Camera")
+        };
+
+        string Filter(RecordingRequest request) =>
+            string.Join(" ", FFmpegArguments.Build(request, "pipe", 0));
+
+        Assert.DoesNotContain("scale=", Filter(plain));
+        Assert.Contains("scale=w=-2:h='min(ih,1080)'", Filter(plain with { MaxHeight = 1080 }));
     }
 }
 
