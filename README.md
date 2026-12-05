@@ -1,7 +1,7 @@
 # Agoy Recorder
 One-click utility that allows you to record screen with computer and microphone audio
 
-This branch is being modernized; see [docs/PLAN.md](docs/PLAN.md).
+The decisions and test results behind version 2 are in [docs/PLAN.md](docs/PLAN.md).
 
 ## Requirements
 
