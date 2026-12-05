@@ -1,0 +1,212 @@
+# Agoy Recorder modernization plan
+
+**Status:** agreed on 2026-12-05. Stage 1 approved the same day; Stage 2 in progress on branch `modernize`.
+
+## Goals
+
+- Modernize the app: current .NET, a compact and professional interface.
+- Remove the dependency on third-party capture drivers.
+- Fix the audio problems in long recordings, and the other known bugs.
+- Add recording settings, newer codecs and system-wide keyboard shortcuts.
+
+The app has a single user, who copies it to other computers as a zip.
+
+## Findings
+
+### Audio and file faults
+
+Measured on 50 existing recordings. Some files have more than one fault.
+
+| ID | Fault | Files | Notes |
+|----|-------|-------|-------|
+| A1 | Audio slowly drifts behind video | 25 | Up to about 6 s per hour. The recordings traced in the log mixed a webcam mic with computer audio, at 44.1 kHz. The computer-audio-only 48 kHz recordings traced did not drift. |
+| A2 | Audio stops while video continues | 7 | In two, audio stopped within seconds of the laptop being unplugged and entering sleep (Windows Kernel-Power events). One stopped after 92 s with no such event. |
+| A3 | Long gaps in audio | 2 | 37 and 8 minutes missing. |
+| A4 | File cannot be opened | 4 | The MP4 was never finalized. |
+
+### Other bugs
+
+| ID | Bug | Where |
+|----|-----|-------|
+| 1 | Shows "Recording" after FFmpeg has failed; FFmpeg output is discarded. Reproduced with an unplugged headset. | `ProcessHelper.cs` |
+| 2 | First launch crashes: no default FFmpeg path or video source (found by reading the code). | `MainForm.cs:73` |
+| 3 | Non-English (Hebrew) device names are decoded wrongly, so those devices cannot work. | `ProcessHelper.cs` |
+| 5 | Spaces in the folder or file name break recording (path not quoted). | `FFMpegHelper.cs:108`, `:133` |
+| 6 | A "Stop after" timer survives a manual stop; "Will stop after" never updates. | `BackgroundRecorder2.cs` |
+| 7 | Starting a recording kills every FFmpeg process on the PC. | `FFMpegHelper.cs:77` |
+| 8 | Renaming without an extension, or with invalid characters, is not prevented. | `RenameRecFileForm.cs` |
+| 9 | Some capture options come after the inputs, so they do not apply to the capture. | `FFMpegHelper.cs` |
+| 10 | Text is clipped in the audio source dialog. | `AudioSourceForm` |
+| 11 | The log grows without limit (79 MB). | `NLog.config` |
+| 12 | The interface freezes for 2 s on Start. | `ProcessHelper.cs:133` |
+| 13 | Devices are read only at startup; a saved screen resolution is never updated. | `MainForm.cs` |
+| 14 | An existing file with the same name is overwritten silently (`-y`). | `FFMpegHelper.cs` |
+
+Number 4 (suspected cropped screen capture) was tested and is not a bug.
+
+### Environment (main computer)
+
+- Intel Core Ultra 7 155H. H.264, H.265 and AV1 encoding on the graphics chip all work.
+- Four monitors. The leftmost is the primary one, which is what gets recorded today.
+- .NET SDKs 6, 9 and 10 are installed.
+- The Windows account is not a local administrator. Commands run normally are not elevated.
+- The FFmpeg build the app is configured to use supports driver-free screen capture (`ddagrab`). The 5.0 copy in `AgoyFFMpegRecorder/bin` does not.
+- Visual Studio 2022 cannot target .NET 10. Use VS Code, the command line or Visual Studio 2026.
+
+## Decisions
+
+### Platform
+- .NET 10, with the interface rewritten in WPF using the Windows 11-style theme.
+- All current functions must keep working (see the checklist below).
+- Delete the old `AgoyRecrder` project and unused code. Add a small test project.
+
+### Recording
+- No capture drivers. FFmpeg captures video; the app captures computer audio and microphone itself.
+- Video source: one monitor (default: the leftmost) or a webcam. No area selection or all-monitors recording for now.
+- Audio: computer, microphone or both, mixed into one track. Each can follow the Windows default or a specific device. Level meters show that sound is arriving.
+- Output is **MKV only**, with AAC audio. No conversion to MP4.
+
+### Codecs and settings
+- H.264, H.265 and AV1. Use the graphics chip when available, the CPU otherwise.
+- Default: H.264 on the graphics chip.
+- Quality presets: Small file, Balanced, High quality. Balanced uses 10 fps and 160 kbps audio.
+- Advanced: frame rate, CRF / quality level (applies to the selected encoder), encoding speed, downscaling, encoder, audio bitrate.
+
+### Interface
+
+```
+┌ Agoy Recorder ──────────────── _  x ┐
+│  ● Ready            00:00:00    ⚙   │
+│  [        ⏺  Start recording      ] │
+│  Screen      Monitor 1 (1920×1080) ▾│
+│  Audio       Computer + Mic   ▮▮▮▯ ▾│
+│  Stop after  Never                 ▾│
+│  File name   <automatic>           ✎│
+│  📁 Open recordings folder          │
+└─────────────────────────────────────┘
+```
+
+- One button switches between Start and Stop.
+- One tabbed Settings window replaces the menus.
+- Follows the Windows light or dark theme.
+
+### Keyboard shortcuts
+- System-wide and configurable. Defaults: `Ctrl+Alt+R` to start, `Ctrl+Alt+S` to stop. The same keys for both toggle.
+- The tray icon turns red while recording. No popup on start, since it could appear in the video.
+
+### Safety behaviour
+- **Sleep:** do not block it. Stop and save the recording before the PC sleeps.
+- **Screen lock without sleep:** keep recording.
+- **Silence:** stop after 30 minutes with both computer audio and microphone quiet, with a warning first. The time is configurable and the feature can be turned off.
+- **Audio device disappears:** keep recording, switch to the Windows default device, fill the gap with silence and warn through the tray icon.
+- **Errors:** show a clear message for missing FFmpeg, a missing saved device or a failed recording.
+- Closing the app during a recording asks for confirmation.
+- Files are named like `Rec_2026-12-05_14-30-00.mkv`. Existing files are never overwritten.
+
+### Other computers
+- One zip containing the app, the .NET runtime and FFmpeg. FFmpeg binaries are not committed to git.
+- Settings are stored in the app folder, so they travel with it.
+- Import the recording folder from the old `AppConfig.xml` once.
+
+## Current functions that must keep working
+
+- Start and stop from the main window and the tray menu.
+- Computer audio only, microphone only, or both.
+- Choosing a screen or webcam as the video source.
+- Renaming the current or next recording.
+- Opening the recordings folder.
+- "Stop after" 1 minute, 1 hour or 2 hours.
+- Elapsed recording time and status.
+- Minimize to tray, with a one-time hint. The tray menu also offers status, open window, rename, open folder and exit.
+
+## Stages
+
+| Stage | Work | Done when |
+|-------|------|-----------|
+| 1. Prototype | Driver-free recording | The pass criteria below are met |
+| 2. Core | .NET 10, bug fixes, cleanup, tests | It builds, tests pass and recording works |
+| 3. Interface | New windows and tray menu | Every item in the checklist above works |
+| 4. Features | Codecs, settings, shortcuts, safety behaviour, zip | The zip runs on another computer |
+
+The old driver-based recording is removed once Stage 1 passes.
+
+### Stage 1 pass criteria
+
+A test recording of about 10 minutes (today's drift would show as about 1 s in that time):
+
+- Audio length matches the recording clock within 20 ms.
+- A flash-and-beep test shows no change in audio-video offset between start and end.
+- It survives unplugging the microphone.
+- It continues through a screen lock.
+- It stops and leaves a playable file when the PC goes to sleep.
+
+The owner unplugs the microphone, locks the screen and puts the PC to sleep during testing.
+
+### Stage 1 results (2026-12-05)
+
+| Criterion | Result |
+|-----------|--------|
+| Audio length matches the recording clock | Pass. Audio stayed 0.30 s behind the clock (a deliberate buffer) from start to end. |
+| No change in audio-video offset | Pass. 10 minutes, 239 flashes and beeps: sound 25-29 ms after picture in every minute; fitted change 3 ms ± 5 ms. |
+| Survives unplugging the microphone | Pass. Switched to the built-in microphone with a 1.4 s gap, and back with a 1.6 s gap. |
+| Continues through a screen lock | Pass, with test beeps playing. The video shows the Windows lock screen. |
+| Stops and leaves a playable file on sleep | Pass, using Start > Sleep. The file was finished 1 s after the notification. |
+
+Findings:
+
+- **Cause of drift (A1) confirmed:** the LifeCam VX-5000 microphone runs about 1,625 ppm fast (5.85 s per hour). Corrected, it stayed 20-26 ms (median per minute) from the computer audio for 10 minutes.
+- No microphone dropouts apart from startup, unplug and replug.
+- Windows sends no computer-audio data while nothing plays. Sound that begins after silence still lands in the right place.
+- During the lock, Windows entered Modern Standby for 53 s without a suspend notification, and recording continued.
+- A flash-and-beep test at a fixed 5 s interval showed a false 20 ms change, from rounding to video frames. The test now uses random intervals.
+- **`ddagrab` ends the recording when the screen is locked** (from its source code), so it cannot meet the lock requirement.
+- **`gfxcapture` in the March 2026 build stalls on a still screen.** Its `dup_frames` option, added to FFmpeg on 2026-10-24 and not in any numbered release, fixes that. The prototype uses the gyan.dev build 2026-12-03-git-979c397ce7 (checksum verified), kept in `%LOCALAPPDATA%\AgoyRecorder-dev\ffmpeg-2026-12-03`.
+- The 2026-12 FFmpeg rejects `-thread_queue_size` before an input.
+- FFmpeg's `-shortest` option holds back about 10 s of video; do not use it.
+
+To fix in Stage 2:
+
+- At the start, video begins about 0.7 s and the microphone up to 1.3 s into the recording.
+- At the end, the last 0.3 s of video has no sound.
+
+Not tested (skipped by the owner on 2026-12-05; keeping a recording going through sleep and wake-up is not important):
+
+- A long screen lock with nothing playing.
+- Sleep from closing the lid or from the idle timeout.
+- Whether the built-in microphone picks up a voice. As the fallback it was nearly silent and never picked up the test beeps.
+
+## Technical approach (to be proven in Stage 1)
+
+- **Video:** FFmpeg `gfxcapture` with `dup_frames` is preferred; `ddagrab` works today but ends on screen lock. The monitor is picked by desktop position. Webcams stay on `dshow`. If `gfxcapture` fails the tests, the app captures frames itself.
+- **Audio:** NAudio 3 (`WasapiRecorder`) with loopback and microphone capture at 48 kHz stereo. Each packet is placed by its capture timestamp, device clock differences are corrected by gentle resampling, and the mix is piped into FFmpeg.
+- **FFmpeg process:** pass arguments as a list, read output as UTF-8, report failures, manage only the app's own process.
+
+## Risks
+
+- The laptop uses Modern Standby, so the notice before sleep may be short or unreliable. MKV should keep the file playable even if stopping is cut off.
+- Driver-free screen capture may be interrupted by a screen lock, a permission prompt or a display change (for example, undocking).
+- Windows loopback capture can deliver no data during silence, so silence must be filled in.
+- Graphics-chip encoders differ between computers. Detect what works and fall back to the CPU.
+
+## Codec measurements
+
+Two 2-minute samples of existing 1080p, 10 fps recordings, re-encoded on the main computer. Quality is the VMAF score out of 100 against the sample, which was already compressed, so compare the rows with each other.
+
+| Encoder | Screen-share meeting, MB/hour | Mostly static call, MB/hour | CPU cores | Quality |
+|---------|------------------------------:|----------------------------:|----------:|--------:|
+| H.264 `ultrafast` CRF 25 (old settings) | 873 | 119 | 0.1–0.2 | 97 |
+| H.264 CPU `veryfast` CRF 25 | 167 | 18 | 0.3–0.4 | 95–96 |
+| H.265 CPU `fast` CRF 27 | 124 | 17 | 1.6–2.2 | 95–97 |
+| AV1 CPU preset 8 CRF 35 | 118 | 28 | 1.2–1.9 | 96–97 |
+| H.264 graphics chip, quality 25 | 112 | 11 | < 0.05 | 95–96 |
+| H.265 graphics chip, quality 25 | 75 | 11 | < 0.05 | 94–97 |
+| AV1 graphics chip, quality 30 | 60 | 9 | < 0.05 | 93–96 |
+
+Check text sharpness by eye before fixing the default quality level. H.265 and AV1 may not play in some players, browsers or older computers.
+
+## Working rules
+
+- Work on a new branch. Commit after each stage is approved. Do not push without asking.
+- Leave `.claude/` and `skills-lock.json` out of these commits.
+- Test recordings of screen and audio are allowed. Keep them in a temporary folder and delete them afterwards.
+- Ask the owner when something needs administrator rights.
