@@ -1,8 +1,7 @@
 # Agoy Recorder
 One-click utility that allows you to record screen with computer and microphone audio
 
-This branch is being modernized; see [docs/PLAN.md](docs/PLAN.md). The new application window is
-not built yet: until then, record with the command line tool below.
+This branch is being modernized; see [docs/PLAN.md](docs/PLAN.md).
 
 ## Requirements
 
@@ -12,10 +11,26 @@ not built yet: until then, record with the command line tool below.
   the `AGOY_FFMPEG` environment variable points.
 - No capture drivers.
 
+## Using it
+
+Run `AgoyRecorder.exe` (from source: `dotnet run -c Release --project src/AgoyRecorder.App`).
+
+- **Start / Stop** with the one big button, or from the icon by the clock.
+- **Screen**: a monitor (the leftmost unless you choose) or a webcam.
+- **Audio**: computer sound, microphone or both. The two bars show that sound is arriving.
+- **Stop after**: 1 minute to 2 hours, chosen before or during a recording.
+- **File name**: automatic (`Rec_2026-12-05_14-30-00.mkv`) or your own, also during a recording.
+  Existing files are never overwritten.
+- Minimizing hides the window; the pacifier by the clock turns red while recording.
+- The gear opens the settings: recordings folder, FFmpeg, video and audio quality, devices.
+
+Settings (`settings.json`) and logs (`logs\`) are kept in the application's own folder.
+
 ## Layout
 
 | Folder | Content |
 |--------|---------|
+| `src/AgoyRecorder.App` | The application: windows and tray icon (WPF) |
 | `src/AgoyRecorder.Core` | Recording engine, settings, naming |
 | `src/AgoyRecorder.Cli` | Command line tool for development and testing |
 | `tests/AgoyRecorder.Tests` | Unit tests |
@@ -53,4 +68,6 @@ FFmpeg options that look harmless but are not:
 
 - `-shortest` holds back about 10 seconds of video while recording.
 - `-stats_period` delays the quit request by up to one period.
+- Capturing the screen at the file's own frame rate makes Windows hold a change back until the next
+  capture is due, leaving the picture up to a frame late. It is captured faster and thinned out.
 - Leaving out `-flush_packets 1` keeps a quiet recording in memory, so a crash loses all of it.

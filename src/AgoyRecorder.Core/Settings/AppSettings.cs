@@ -37,6 +37,12 @@ public sealed class AppSettings
     /// <summary>How far a webcam's picture is moved earlier to match the sound.</summary>
     public int WebcamDelayMs { get; set; } = RecordingRequest.DefaultWebcamDelayMs;
 
+    /// <summary>The note about the application staying in the tray has been shown.</summary>
+    public bool TrayHintShown { get; set; }
+
+    /// <summary>A copy that can be changed without affecting this one.</summary>
+    public AppSettings Clone() => (AppSettings)MemberwiseClone();      // every property is immutable
+
     /// <summary>Brings values edited by hand back into a usable range.</summary>
     internal AppSettings Sanitize()
     {

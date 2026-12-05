@@ -125,6 +125,7 @@ static async Task<int> Record(Options options)
     }
 
     var done = await finished.Task;
+    if (done.Note != null) Log(done.Note);
     Log(done.Error == null ? $"saved: {done.Path}" : "RECORDING FAILED: " + done.Error);
     if (logPath != null) lock (lines) File.WriteAllLines(logPath, lines);
     return done.Error == null && done.Saved ? 0 : 2;

@@ -4,8 +4,9 @@ public enum RecorderState { Idle, Starting, Recording, Stopping }
 
 /// <param name="Path">Where the recording ended up.</param>
 /// <param name="Saved">Whether there is a file with something in it there.</param>
-/// <param name="Error">Why the recording ended on its own, or null if it was stopped on purpose.</param>
-public sealed record RecordingResult(string Path, bool Saved, string? Error);
+/// <param name="Error">Why the recording ended by itself because something went wrong.</param>
+/// <param name="Note">Why the recording was stopped without anyone asking, when nothing went wrong.</param>
+public sealed record RecordingResult(string Path, bool Saved, string? Error, string? Note = null);
 
 /// <summary>
 /// What a user interface talks to: starting and stopping, elapsed time, "stop after" and naming.
@@ -15,6 +16,7 @@ public sealed class Recorder : IDisposable
 {
     static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(500);
     static readonly TimeSpan SleepWait = TimeSpan.FromSeconds(2);
+    internal const string SleepNote = "Stopped because the computer was going to sleep.";
 
     readonly Func<string?, PlanResult> _plan;
     readonly Func<RecordingRequest, IRecordingSession> _create;
@@ -103,7 +105,7 @@ public sealed class Recorder : IDisposable
             session = _create(request);
             var started = session;
             session.Warning += Warn;
-            session.Failed += reason => _ = Task.Run(() => EndAsync(started, reason));
+            session.Failed += reason => _ = Task.Run(() => EndAsync(started, error: reason));
             var recorded = session.Start();
 
             _session = session;
@@ -131,17 +133,17 @@ public sealed class Recorder : IDisposable
     }
 
     /// <returns>The finished recording, or null if nothing was being recorded.</returns>
-    public Task<RecordingResult?> StopAsync() => EndAsync(only: null, error: null);
+    public Task<RecordingResult?> StopAsync() => EndAsync(only: null);
 
     /// <param name="only">End only this recording, in case another has started meanwhile.</param>
-    async Task<RecordingResult?> EndAsync(IRecordingSession? only, string? error)
+    async Task<RecordingResult?> EndAsync(IRecordingSession? only, string? error = null, string? note = null)
     {
         RecordingResult? result = null;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             if (only == null || ReferenceEquals(only, _session))
-                result = await Task.Run(() => Finish(urgent: false, error)).ConfigureAwait(false);
+                result = await Task.Run(() => Finish(urgent: false, error, note)).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
         Report(result);
@@ -152,18 +154,21 @@ public sealed class Recorder : IDisposable
     /// Saves the recording before the computer sleeps. Windows allows very little time,
     /// so this returns only when the file is finished.
     /// </summary>
-    public void StopForSleep() => StopNow(urgent: true, SleepWait);
+    public void StopForSleep() => StopNow(urgent: true, SleepWait, SleepNote);
 
-    void StopNow(bool urgent, TimeSpan wait)
+    /// <summary>The same when the user is signing out or Windows is shutting down.</summary>
+    public void StopForShutdown() => StopNow(urgent: true, SleepWait, note: null);
+
+    void StopNow(bool urgent, TimeSpan wait, string? note)
     {
         if (!_gate.Wait(wait)) return;
         RecordingResult? result;
-        try { result = Finish(urgent, error: null); }
+        try { result = Finish(urgent, error: null, note); }
         finally { _gate.Release(); }
         Report(result);
     }
 
-    RecordingResult? Finish(bool urgent, string? error)
+    RecordingResult? Finish(bool urgent, string? error, string? note)
     {
         if (_session is not { } session) return null;
         SetState(RecorderState.Stopping);
@@ -183,7 +188,7 @@ public sealed class Recorder : IDisposable
         string path = CurrentFile!;
         if (NewName != null) path = Rename(path, NewName);
         var file = new FileInfo(path);
-        var result = new RecordingResult(path, file.Exists && file.Length > 0, error);
+        var result = new RecordingResult(path, file.Exists && file.Length > 0, error, note);
 
         _session = null;
         CurrentFile = null;
@@ -230,7 +235,7 @@ public sealed class Recorder : IDisposable
 
     internal void CheckStopAfter()
     {
-        if (_session is { } session && StopsIn <= TimeSpan.Zero) _ = EndAsync(session, error: null);
+        if (_session is { } session && StopsIn <= TimeSpan.Zero) _ = EndAsync(session);
     }
 
     /// <summary>Names the current recording, or the next one if idle. An empty name means automatic.</summary>
@@ -266,5 +271,5 @@ public sealed class Recorder : IDisposable
         Warning?.Invoke(message);
     }
 
-    public void Dispose() => StopNow(urgent: false, TimeSpan.FromSeconds(30));
+    public void Dispose() => StopNow(urgent: false, TimeSpan.FromSeconds(30), note: null);
 }

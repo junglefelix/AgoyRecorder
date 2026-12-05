@@ -54,9 +54,20 @@ public class FFmpegArgumentsTests
     {
         string filter = After(Build(Screen() with { Fps = 12 }), "-filter_complex");
 
-        Assert.Contains("gfxcapture=hmonitor=1234:max_framerate=12:dup_frames=1", filter);
+        Assert.Contains("gfxcapture=hmonitor=1234:max_framerate=36:dup_frames=1", filter);
         Assert.Contains("RTCTIME-2000000", filter);
-        Assert.Contains("fps=12:start_time=0", filter);
+        Assert.Contains("lt(N,108),min(ld(0),ld(1))", filter);      // aligned over the first 3 seconds
+        Assert.Contains("fps=12:start_time=0,hwdownload", filter);  // thinned out before copying it over
+    }
+
+    [Theory]
+    [InlineData(5, 30)]
+    [InlineData(10, 30)]
+    [InlineData(30, 60)]
+    [InlineData(60, 60)]
+    public void TheScreenIsCapturedFasterThanTheFileNeedsSoThatChangesAreNotHeldBack(int fps, int capture)
+    {
+        Assert.Contains($"max_framerate={capture}:", After(Build(Screen() with { Fps = fps }), "-filter_complex"));
     }
 
     [Fact]

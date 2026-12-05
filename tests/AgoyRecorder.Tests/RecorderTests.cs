@@ -216,7 +216,7 @@ public sealed class RecorderTests : IDisposable
         _recorder.StopForSleep();
 
         Assert.True(_sessions[0].StoppedUrgently);
-        Assert.Single(_results);
+        Assert.Equal(Recorder.SleepNote, Assert.Single(_results).Note);
         Assert.Equal(RecorderState.Idle, _recorder.State);
     }
 

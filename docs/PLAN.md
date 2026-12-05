@@ -1,7 +1,7 @@
 # Agoy Recorder modernization plan
 
-**Status:** agreed on 2026-12-05. Stage 1 approved the same day. Stage 2 done on branch `modernize`,
-waiting for the owner's review. Stage 3 next.
+**Status:** agreed on 2026-12-05. Stage 1 approved the same day. Stages 2 and 3 done on branch
+`modernize`, waiting for the owner's review. Stage 4 next.
 
 ## Goals
 
@@ -204,6 +204,35 @@ Findings:
 - A killed application left FFmpeg recording on; a Windows job object now ends it.
 - The webcam offset was measured only from light on the screen seen by the camera, in a dark room
   where the camera's frame rate drops (spread -52 to +61 ms). The delay is a setting.
+
+A 30-minute recording with the flash-and-beep test (screen, computer audio and microphone):
+
+- The file decodes without errors. Audio ends 0.45 s before video, at the moment of stopping.
+- From minute 3 to 30 the microphone stayed within 1 ms of the same offset to computer audio.
+  Uncorrected it would have drifted 2.9 s. In the first 3 minutes the offset was 12 ms different.
+- No gaps in the microphone audio.
+- It also showed that the picture could be late by 35-75 ms, different from run to run. Fixed during
+  Stage 3: the screen is now captured at 30-60 frames a second and thinned out before encoding, and
+  the first frame is placed by the smallest delay seen in the first 3 seconds. Measured afterwards:
+  at 30 fps the picture is within 12 ms of when it appeared on screen; at 10 fps within one frame,
+  18 ms late on average.
+
+### Stage 3 results (2026-12-05)
+
+The application is `src/AgoyRecorder.App` (WPF, Windows 11 theme, tray icon). Unit tests: 102.
+
+Driven automatically on the main computer, 38 checks passed: start and stop from the window and the
+tray menu; computer audio, microphone and webcam; "stop after"; naming the next and the current
+recording, with bad names refused; minimizing to the tray; a second start bringing the first into
+view; closing during a recording asking first; missing FFmpeg reported at start and on pressing
+Start. Light and dark themes were checked by screenshot.
+
+Choices made while building it:
+
+- Level meters also work before recording, but only while the window is in front and the keyboard or
+  mouse was used in the last 2 minutes: an open microphone keeps the computer from sleeping.
+- Choosing the leftmost monitor is remembered as "leftmost", not as that monitor.
+- "Stop after" offers 1 minute, 30 minutes, 1 hour and 2 hours.
 
 ## Technical approach (proven in Stage 1)
 

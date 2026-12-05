@@ -153,9 +153,6 @@ sealed class AudioSource : IDisposable
             if (frames == 0) return;
             _heard.Set();
 
-            long origin = Interlocked.Read(ref _origin);
-            if (origin == 0) return;            // not recording yet
-
             if (_stereo.Length < frames * 2) _stereo = new float[frames * 2];
             var stereo = _stereo.AsSpan(0, frames * 2);
 
@@ -175,6 +172,13 @@ sealed class AudioSource : IDisposable
                 }
             }
 
+            long origin = Interlocked.Read(ref _origin);
+            if (origin == 0)
+            {
+                ReportLevel(Peak(stereo));      // not recording: only listening, for the level meters
+                return;
+            }
+
             if (flags.HasFlag(AudioClientBufferFlags.DataDiscontinuity)) Discontinuities++;
             Packets++;
 
@@ -189,6 +193,13 @@ sealed class AudioSource : IDisposable
         {
             Report($"error while reading {Label}: {ex.Message}");
         }
+    }
+
+    static float Peak(ReadOnlySpan<float> samples)
+    {
+        float peak = 0;
+        foreach (float sample in samples) peak = Math.Max(peak, Math.Abs(sample));
+        return peak;
     }
 
     static float Sample(ReadOnlySpan<byte> buffer, int offset, int bytes) => bytes switch
