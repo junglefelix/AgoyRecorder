@@ -326,6 +326,7 @@ Check text sharpness by eye before fixing the default quality level. H.265 and A
 
 - Work on a new branch. Do not merge into `main` without the owner's approval.
 - The owner allowed committing and pushing Stages 2-4 without approval for each (2026-12-05).
-- Leave `.claude/` and `skills-lock.json` out of these commits.
+- The Claude Code skills (`.claude/skills`, `skills-lock.json`) are part of the repository; the
+  owner asked for them to be committed on 2026-12-05. Personal Claude settings are not.
 - Test recordings of screen and audio are allowed. Keep them in a temporary folder and delete them afterwards.
 - Ask the owner when something needs administrator rights.
