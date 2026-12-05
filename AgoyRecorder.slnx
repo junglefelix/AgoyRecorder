@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AgoyRecorder.Cli/AgoyRecorder.Cli.csproj" />
+    <Project Path="src/AgoyRecorder.Core/AgoyRecorder.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AgoyRecorder.Tests/AgoyRecorder.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,179 @@
+using System.Globalization;
+using AgoyRecorder.Core.FFmpeg;
+using AgoyRecorder.Core.Recording;
+using AgoyRecorder.Core.Video;
+
+namespace AgoyRecorder.Tests;
+
+public class FFmpegArgumentsTests
+{
+    const string Pipe = @"\\.\pipe\test";
+
+    static RecordingRequest Screen(string output = @"D:\My Recordings\team meeting.mkv") => new()
+    {
+        FFmpegPath = "ffmpeg.exe",
+        OutputPath = output,
+        Video = new MonitorVideo(new MonitorInfo("DISPLAY2", 0, 0, 1920, 1080, true, 1234))
+    };
+
+    static IReadOnlyList<string> Build(RecordingRequest request) => FFmpegArguments.Build(request, Pipe, 2_000_000);
+
+    static string After(IReadOnlyList<string> arguments, string option) => arguments[arguments.ToList().IndexOf(option) + 1];
+
+    [Fact]
+    public void APathWithSpacesStaysOneArgument()
+    {
+        Assert.Equal(@"D:\My Recordings\team meeting.mkv", Build(Screen())[^1]);
+    }
+
+    [Fact]
+    public void ExistingFilesAreNotOverwritten()
+    {
+        var arguments = Build(Screen());
+
+        Assert.Contains("-n", arguments);
+        Assert.DoesNotContain("-y", arguments);
+    }
+
+    [Theory]
+    [InlineData("-shortest")]           // holds back up to 10 s of video
+    [InlineData("-stats_period")]       // delays the quit request by up to one period
+    public void OptionsThatBreakStoppingAreNotUsed(string option)
+    {
+        Assert.DoesNotContain(option, Build(Screen()));
+    }
+
+    [Fact]
+    public void TheFileIsWrittenAsTheRecordingGoes()
+    {
+        Assert.Equal("1", After(Build(Screen()), "-flush_packets"));
+    }
+
+    [Fact]
+    public void AMonitorIsCapturedWithoutDriversAndStartsWithTheSound()
+    {
+        string filter = After(Build(Screen() with { Fps = 12 }), "-filter_complex");
+
+        Assert.Contains("gfxcapture=hmonitor=1234:max_framerate=12:dup_frames=1", filter);
+        Assert.Contains("RTCTIME-2000000", filter);
+        Assert.Contains("fps=12:start_time=0", filter);
+    }
+
+    [Fact]
+    public void AWebcamPictureIsMovedEarlierByItsDelayWhateverTheLanguageSettings()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("de-DE");          // writes decimals with a comma
+        try
+        {
+            var arguments = Build(Screen() with { Video = new WebcamVideo("HD Camera (rear)"), WebcamDelayMs = 150 });
+
+            Assert.Contains("video=HD Camera (rear)", arguments);
+            Assert.Contains("-copyts", arguments);
+            Assert.Contains("[1:v]setpts='(PTS*TB-2.150000)/TB'", After(arguments, "-filter_complex"));
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+    }
+
+    [Fact]
+    public void EncoderQualityAndAudioBitrateFollowTheRequest()
+    {
+        var graphics = Build(Screen() with { Quality = 21, AudioBitrateKbps = 192 });
+        var processor = Build(Screen() with { Encoder = VideoEncoder.X264, Quality = 23 });
+
+        Assert.Equal("h264_qsv", After(graphics, "-c:v"));
+        Assert.Equal("21", After(graphics, "-global_quality"));
+        Assert.Equal("192k", After(graphics, "-b:a"));
+        Assert.Equal("libx264", After(processor, "-c:v"));
+        Assert.Equal("23", After(processor, "-crf"));
+        Assert.Contains("rc-lookahead=0", After(processor, "-x264-params"));
+    }
+}
+
+public class WebcamListTests
+{
+    [Fact]
+    public void OnlyCamerasAreListedAndNamesInOtherLanguagesSurvive()
+    {
+        string[] output =
+        [
+            """[dshow @ 000001] "Microsoft LifeCam VX-5000" (video)""",
+            """[dshow @ 000001]   Alternative name "@device_pnp_\\?\usb#vid_045e" """,
+            """[in#0 @ 000002] "HP 5MP Camera" (video)""",
+            """[dshow @ 000001] "screen-capture-recorder" (video)""",
+            """[dshow @ 000001] "Microphone (Microsoft LifeCam VX-5000)" (audio)""",
+            """[in#0 @ 000002] "מצלמה" (audio, video)""",
+            """[dshow @ 000001] "Something" (none)""",
+            "Error opening input: Immediate exit requested"
+        ];
+
+        Assert.Equal(["Microsoft LifeCam VX-5000", "HP 5MP Camera", "מצלמה"], Webcams.ParseDeviceList(output));
+    }
+}
+
+public class FFmpegLocatorTests
+{
+    static readonly Func<string, string?> Usable = _ => null;
+
+    [Fact]
+    public void AChosenLocationThatIsMissingIsReportedAndNotReplaced()
+    {
+        using var folder = new TempFolder();
+        folder.Create(@"ffmpeg\ffmpeg.exe");
+
+        var status = FFmpegLocator.Check(folder.File("gone.exe"), folder.Path, null, null, Usable);
+
+        Assert.False(status.Ok);
+        Assert.Contains("gone.exe", status.Problem);
+    }
+
+    [Fact]
+    public void TheCopyInTheApplicationFolderComesBeforeThePath()
+    {
+        using var application = new TempFolder();
+        using var elsewhere = new TempFolder();
+        string own = application.Create(@"ffmpeg\ffmpeg.exe");
+        elsewhere.Create("ffmpeg.exe");
+
+        var status = FFmpegLocator.Check(null, application.Path, null, elsewhere.Path, Usable);
+
+        Assert.Equal(own, status.Path);
+    }
+
+    [Fact]
+    public void AnFFmpegThatCannotRecordTheScreenIsPassedOverForOneThatCan()
+    {
+        using var application = new TempFolder();
+        using var elsewhere = new TempFolder();
+        string old = application.Create("ffmpeg.exe");
+        string recent = elsewhere.Create("ffmpeg.exe");
+
+        var status = FFmpegLocator.Check(null, application.Path, null, elsewhere.Path,
+            path => path == old ? "too old" : null);
+
+        Assert.True(status.Ok);
+        Assert.Equal(recent, status.Path);
+    }
+
+    [Fact]
+    public void WhenOnlyAnOldOneExistsItsProblemIsReported()
+    {
+        using var application = new TempFolder();
+        application.Create("ffmpeg.exe");
+
+        var status = FFmpegLocator.Check(null, application.Path, null, null, _ => "too old");
+
+        Assert.Equal("too old", status.Problem);
+    }
+
+    [Fact]
+    public void WhenThereIsNoneTheMessageSaysWhereToPutIt()
+    {
+        using var application = new TempFolder();
+
+        var status = FFmpegLocator.Check(null, application.Path, null, "", Usable);
+
+        Assert.Null(status.Path);
+        Assert.Contains(application.File("ffmpeg"), status.Problem);
+    }
+}

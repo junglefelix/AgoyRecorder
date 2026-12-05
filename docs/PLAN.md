@@ -1,6 +1,7 @@
 # Agoy Recorder modernization plan
 
-**Status:** agreed on 2026-12-05. Stage 1 approved the same day; Stage 2 in progress on branch `modernize`.
+**Status:** agreed on 2026-12-05. Stage 1 approved the same day. Stage 2 done on branch `modernize`,
+waiting for the owner's review. Stage 3 next.
 
 ## Goals
 
@@ -175,7 +176,36 @@ Not tested (skipped by the owner on 2026-12-05; keeping a recording going throug
 - Sleep from closing the lid or from the idle timeout.
 - Whether the built-in microphone picks up a voice. As the fallback it was nearly silent and never picked up the test beeps.
 
-## Technical approach (to be proven in Stage 1)
+### Stage 2 results (2026-12-05)
+
+The recording engine is now a .NET 10 library (`src/AgoyRecorder.Core`) with a command line tool and
+71 unit tests. The old driver-based applications are removed; they remain in git history.
+
+Checked by recording on the main computer:
+
+| Check | Result |
+|-------|--------|
+| Screen, webcam, computer audio only, microphone only | Work |
+| H.264 on the graphics chip and on the CPU | Work |
+| Folder and file names with spaces | Work |
+| Start of the file | Video and audio both start at 0 |
+| End of the file | Audio covers everything up to the moment of stopping; video runs 0.25-0.5 s longer, silently |
+| Old FFmpeg, missing FFmpeg, missing webcam, failing FFmpeg | Clear message, no leftover file, no stray FFmpeg process |
+| Application killed during a recording | FFmpeg ends with it; the file plays up to about 2 s before the end |
+| Webcam audio-video offset | Picture was 150 ms behind the sound; now corrected, median 9 ms |
+
+Findings:
+
+- Audio ended up to 4 s before the video, depending on the encoder: FFmpeg reads audio only as fast as
+  video comes out of the encoder, and drops what it has not read when asked to quit. Stopping now
+  waits until the sound has been delivered, and the CPU encoder no longer looks ahead.
+- Without `-flush_packets 1`, killing a quiet recording left an empty file.
+- `-stats_period` delays the quit request by up to one period.
+- A killed application left FFmpeg recording on; a Windows job object now ends it.
+- The webcam offset was measured only from light on the screen seen by the camera, in a dark room
+  where the camera's frame rate drops (spread -52 to +61 ms). The delay is a setting.
+
+## Technical approach (proven in Stage 1)
 
 - **Video:** FFmpeg `gfxcapture` with `dup_frames` is preferred; `ddagrab` works today but ends on screen lock. The monitor is picked by desktop position. Webcams stay on `dshow`. If `gfxcapture` fails the tests, the app captures frames itself.
 - **Audio:** NAudio 3 (`WasapiRecorder`) with loopback and microphone capture at 48 kHz stereo. Each packet is placed by its capture timestamp, device clock differences are corrected by gentle resampling, and the mix is piped into FFmpeg.
@@ -206,7 +236,8 @@ Check text sharpness by eye before fixing the default quality level. H.265 and A
 
 ## Working rules
 
-- Work on a new branch. Commit after each stage is approved. Do not push without asking.
+- Work on a new branch. Do not merge into `main` without the owner's approval.
+- The owner allowed committing and pushing Stages 2-4 without approval for each (2026-12-05).
 - Leave `.claude/` and `skills-lock.json` out of these commits.
 - Test recordings of screen and audio are allowed. Keep them in a temporary folder and delete them afterwards.
 - Ask the owner when something needs administrator rights.
